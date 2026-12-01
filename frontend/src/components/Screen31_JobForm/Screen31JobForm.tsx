@@ -1,8 +1,4 @@
-/**
- * MÀN HÌNH 3.1 — THÊM / SỬA / XÓA BẢNG `JOB_POSTING` (GỌI STORED PROCEDURES MỤC 2.1)
- * Thành viên phụ trách chính: Thân Ngô Tuấn (MSSV: 2453366)
- * Ranh giới file (CONTRIBUTING.md): frontend/src/components/Screen31_JobForm/
- */
+// Màn hình 3.1: Thêm / Sửa / Xóa tin tuyển dụng (Phụ trách: Thân Ngô Tuấn - 2453366)
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../lib/api';
 import type {
@@ -116,11 +112,11 @@ export function Screen31JobForm({
     setSuccessMsg(null);
 
     if (title.trim().length < 3) {
-      setErrorMsg('[Client Validation] Tiêu đề tin tuyển dụng phải có ít nhất 3 ký tự.');
+      setErrorMsg('Tiêu đề tin tuyển dụng phải có ít nhất 3 ký tự.');
       return;
     }
     if (!workAddress.trim()) {
-      setErrorMsg('[Client Validation] Địa điểm làm việc (Work_Address) không được để trống.');
+      setErrorMsg('Vui lòng nhập địa điểm làm việc.');
       return;
     }
 
@@ -145,7 +141,7 @@ export function Screen31JobForm({
           requirement: requirement || null,
           category_id: categoryId,
         });
-        setSuccessMsg(`Đã cập nhật thành công JobID #${res.job_id} qua sp_UpdateJobPosting!`);
+        setSuccessMsg(`Đã cập nhật tin tuyển dụng #${res.job_id}.`);
       } else {
         const res = await api.createJob({
           company_id: companyId,
@@ -163,7 +159,7 @@ export function Screen31JobForm({
           requirement: requirement || null,
           category_id: categoryId,
         });
-        setSuccessMsg(`Đã thêm mới thành công JobID #${res.job_id} qua sp_InsertJobPosting!`);
+        setSuccessMsg(`Đã đăng tin mới #${res.job_id}.`);
         resetForm();
       }
       onSavedOrDeleted();
@@ -181,7 +177,7 @@ export function Screen31JobForm({
     setSubmitting(true);
     try {
       const res = await api.deleteJob(editingJobId, employerId);
-      setSuccessMsg(`Đã xóa thành công JobID #${res.deleted_job_id} qua sp_DeleteJobPosting!`);
+      setSuccessMsg(`Đã xóa tin tuyển dụng #${res.deleted_job_id}.`);
       resetForm();
       onSavedOrDeleted();
     } catch (err) {
@@ -194,21 +190,16 @@ export function Screen31JobForm({
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-        <div>
-          <h2 className="text-lg font-bold text-emerald-900">
-            Màn hình 3.1 — {editingJobId ? `Cập nhật / Xóa Tin #${editingJobId}` : 'Đăng Tin Tuyển Dụng Mới'} (`JOB_POSTING`)
-          </h2>
-          <p className="text-sm text-slate-600">
-            Gọi trực tiếp Stored Procedures Mục 2.1 (`sp_InsertJobPosting`, `sp_UpdateJobPosting`, `sp_DeleteJobPosting`)
-          </p>
-        </div>
+        <h2 className="text-lg font-bold text-emerald-900">
+          {editingJobId ? `Chỉnh sửa tin tuyển dụng #${editingJobId}` : 'Đăng tin tuyển dụng mới'}
+        </h2>
         {editingJobId && (
           <button
             type="button"
             onClick={resetForm}
             className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            + Chuyển sang Tạo tin mới
+            + Tạo tin mới
           </button>
         )}
       </div>
@@ -226,9 +217,7 @@ export function Screen31JobForm({
 
       <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-            Doanh nghiệp (`CompanyID`)
-          </label>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">Công ty</label>
           <select
             value={companyId}
             disabled={Boolean(editingJobId)}
@@ -237,16 +226,14 @@ export function Screen31JobForm({
           >
             {lookups.companies.map((c) => (
               <option key={c.CompanyID} value={c.CompanyID}>
-                #{c.CompanyID} — {c.Company_Name} ({c.VerifiedStatus})
+                {c.Company_Name} ({c.VerifiedStatus})
               </option>
             ))}
           </select>
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-            Nhà tuyển dụng thực hiện (`EmployerID`)
-          </label>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">Nhà tuyển dụng</label>
           <select
             value={employerId}
             onChange={(e) => setEmployerId(Number(e.target.value))}
@@ -254,29 +241,25 @@ export function Screen31JobForm({
           >
             {lookups.employers.map((emp) => (
               <option key={emp.EmployerID} value={emp.EmployerID}>
-                #{emp.EmployerID} — {emp.FullName} | {emp.Company_Name} ({emp.Business_License_Status})
+                {emp.FullName} — {emp.Company_Name} ({emp.Business_License_Status})
               </option>
             ))}
           </select>
         </div>
 
         <div className="md:col-span-2">
-          <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-            Tiêu đề tin tuyển dụng (`Title` *)
-          </label>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">Tiêu đề công việc *</label>
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="VD: Backend Software Engineer (Python / FastAPI / MySQL)"
+            placeholder="VD: Backend Engineer (Python / FastAPI)"
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-            Danh mục nghề nghiệp (`CategoryID` *)
-          </label>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">Danh mục nghề nghiệp *</label>
           <select
             value={categoryId}
             onChange={(e) => setCategoryId(Number(e.target.value))}
@@ -284,7 +267,8 @@ export function Screen31JobForm({
           >
             {lookups.categories.map((cat) => (
               <option key={cat.CategoryID} value={cat.CategoryID}>
-                {cat.Level > 1 ? '↳ ' : ''}#{cat.CategoryID} — {cat.CategoryName}
+                {cat.Level > 1 ? '↳ ' : ''}
+                {cat.CategoryName}
               </option>
             ))}
           </select>
@@ -292,9 +276,7 @@ export function Screen31JobForm({
 
         <div className="grid grid-cols-3 gap-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-              Cấp bậc
-            </label>
+            <label className="mb-1 block text-xs font-semibold text-slate-600">Cấp bậc</label>
             <select
               value={jobLevel}
               onChange={(e) => setJobLevel(e.target.value as JobLevel)}
@@ -308,9 +290,7 @@ export function Screen31JobForm({
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-              Loại hình
-            </label>
+            <label className="mb-1 block text-xs font-semibold text-slate-600">Loại hình</label>
             <select
               value={employmentType}
               onChange={(e) => setEmploymentType(e.target.value as EmploymentType)}
@@ -324,9 +304,7 @@ export function Screen31JobForm({
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-              Trạng thái
-            </label>
+            <label className="mb-1 block text-xs font-semibold text-slate-600">Trạng thái</label>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as JobStatus)}
@@ -342,9 +320,7 @@ export function Screen31JobForm({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-            Lương tối thiểu (`SalaryMin` - VND)
-          </label>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">Lương tối thiểu (VND)</label>
           <input
             type="number"
             value={salaryMin}
@@ -354,15 +330,15 @@ export function Screen31JobForm({
         </div>
 
         <div>
-          <label className="mb-1 flex items-center justify-between text-xs font-semibold uppercase text-slate-600">
-            <span>Lương tối đa (`SalaryMax` - VND)</span>
-            <label className="inline-flex items-center gap-1.5 font-normal normal-case text-slate-700">
+          <label className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-600">
+            <span>Lương tối đa (VND)</span>
+            <label className="inline-flex items-center gap-1.5 font-normal text-slate-700">
               <input
                 type="checkbox"
                 checked={isNegotiable}
                 onChange={(e) => setIsNegotiable(e.target.checked)}
               />
-              Lương thỏa thuận (`IsNegotiable`)
+              Thỏa thuận
             </label>
           </label>
           <input
@@ -374,22 +350,18 @@ export function Screen31JobForm({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-            Địa điểm làm việc (`Work_Address` *)
-          </label>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">Địa điểm làm việc *</label>
           <input
             type="text"
             value={workAddress}
             onChange={(e) => setWorkAddress(e.target.value)}
-            placeholder="VD: Lô T2 Đường D1, Khu Công nghệ cao, TP. Thủ Đức, TP.HCM"
+            placeholder="VD: Khu Công nghệ cao, TP. Thủ Đức, TP.HCM"
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-            Giờ làm việc (`WorkingHours`)
-          </label>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">Giờ làm việc</label>
           <input
             type="text"
             value={workingHours}
@@ -399,9 +371,7 @@ export function Screen31JobForm({
         </div>
 
         <div className="md:col-span-2">
-          <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-            Mô tả công việc (`Description` *)
-          </label>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">Mô tả công việc *</label>
           <textarea
             rows={3}
             value={description}
@@ -411,9 +381,7 @@ export function Screen31JobForm({
         </div>
 
         <div className="md:col-span-2">
-          <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-            Yêu cầu ứng viên (`Requirement`)
-          </label>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">Yêu cầu ứng viên</label>
           <textarea
             rows={2}
             value={requirement}
@@ -428,7 +396,7 @@ export function Screen31JobForm({
             disabled={submitting}
             className="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
           >
-            {editingJobId ? 'Lưu cập nhật (sp_UpdateJobPosting)' : 'Tạo tin mới (sp_InsertJobPosting)'}
+            {editingJobId ? 'Lưu thay đổi' : 'Đăng tin'}
           </button>
 
           {editingJobId && (
@@ -438,7 +406,7 @@ export function Screen31JobForm({
               onClick={handleDeleteCurrent}
               className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
             >
-              Xóa tin này (sp_DeleteJobPosting)
+              Xóa tin này
             </button>
           )}
         </div>

@@ -1,8 +1,4 @@
-/**
- * MÀN HÌNH 3.2 — DANH SÁCH TIN TUYỂN DỤNG + TÌM KIẾM / LỌC / SẮP XẾP + SỬA / XÓA TRỰC TIẾP
- * Thành viên phụ trách chính: Phạm Nguyễn Nhật Minh (MSSV: 2452764)
- * Ranh giới file (CONTRIBUTING.md): frontend/src/components/Screen32_JobList/
- */
+// Màn hình 3.2: Danh sách tin tuyển dụng, tìm kiếm/lọc/sắp xếp & sửa/xóa trực tiếp (Phụ trách: Nhật Minh - 2452764)
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../lib/api';
 import type { JobPostingRow, LookupsResponse } from '../../types/recruitment';
@@ -76,7 +72,7 @@ export function Screen32JobList({
       await api.deleteJob(job.JobID, actingEmployerId);
       setFeedback({
         type: 'success',
-        text: `Đã xóa thành công JobID #${job.JobID} ("${job.Title}") qua sp_DeleteJobPosting.`,
+        text: `Đã xóa tin #${job.JobID} ("${job.Title}").`,
       });
       onDeletedFromList();
       void fetchJobs();
@@ -92,22 +88,15 @@ export function Screen32JobList({
     if (job.IsNegotiable === 1 && !job.SalaryMax) return 'Thỏa thuận';
     const minM = job.SalaryMin ? (job.SalaryMin / 1_000_000).toFixed(0) : '0';
     const maxM = job.SalaryMax ? (job.SalaryMax / 1_000_000).toFixed(0) : '?';
-    return `${minM} - ${maxM} triệu VND`;
+    return `${minM} - ${maxM} triệu`;
   };
 
   return (
     <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-        <div>
-          <h2 className="text-lg font-bold text-emerald-900">
-            Màn hình 3.2 — Danh sách Việc làm (`sp_SearchJobPostings`) & Sửa / Xóa Trực tiếp
-          </h2>
-          <p className="text-sm text-slate-600">
-            Tìm kiếm, lọc theo `WHERE`, sắp xếp `ORDER BY` và thao tác Sửa / Xóa ngay trên từng dòng
-          </p>
-        </div>
+        <h2 className="text-lg font-bold text-emerald-900">Danh sách tin tuyển dụng</h2>
         <div className="flex items-center gap-2 text-xs">
-          <span className="font-semibold text-slate-600">Employer thực hiện Xóa nhanh:</span>
+          <span className="font-semibold text-slate-600">Tài khoản HR đang chọn:</span>
           <select
             value={actingEmployerId}
             onChange={(e) => setActingEmployerId(Number(e.target.value))}
@@ -115,7 +104,7 @@ export function Screen32JobList({
           >
             {lookups.employers.map((emp) => (
               <option key={emp.EmployerID} value={emp.EmployerID}>
-                #{emp.EmployerID} {emp.FullName} ({emp.Company_Name})
+                {emp.FullName} ({emp.Company_Name})
               </option>
             ))}
           </select>
@@ -139,7 +128,7 @@ export function Screen32JobList({
           type="text"
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
-          placeholder="Từ khóa (Title / Công ty / Mô tả)..."
+          placeholder="Từ khóa công việc, công ty..."
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
         />
         <select
@@ -147,7 +136,7 @@ export function Screen32JobList({
           onChange={(e) => setCategoryId(e.target.value === '' ? '' : Number(e.target.value))}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
         >
-          <option value="">-- Tất cả Danh mục --</option>
+          <option value="">Tất cả danh mục</option>
           {lookups.categories.map((cat) => (
             <option key={cat.CategoryID} value={cat.CategoryID}>
               {cat.CategoryName}
@@ -158,14 +147,14 @@ export function Screen32JobList({
           type="text"
           value={location}
           onChange={(e) => setLocation(e.target.value)}
-          placeholder="Địa điểm (TP. Hồ Chí Minh / Hà Nội)..."
+          placeholder="Khu vực (TP.HCM, Hà Nội...)"
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
         />
         <input
           type="number"
           value={minSalary}
           onChange={(e) => setMinSalary(e.target.value === '' ? '' : Number(e.target.value))}
-          placeholder="Lương tối thiểu (VND)..."
+          placeholder="Lương tối thiểu (VND)"
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
         />
         <select
@@ -173,7 +162,7 @@ export function Screen32JobList({
           onChange={(e) => setJobLevel(e.target.value)}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
         >
-          <option value="">-- Mọi Cấp bậc --</option>
+          <option value="">Mọi cấp bậc</option>
           <option value="Intern">Intern</option>
           <option value="Fresher">Fresher</option>
           <option value="Junior">Junior</option>
@@ -186,7 +175,7 @@ export function Screen32JobList({
           onChange={(e) => setEmploymentType(e.target.value)}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
         >
-          <option value="">-- Mọi Loại hình --</option>
+          <option value="">Mọi loại hình</option>
           <option value="Full-time">Full-time</option>
           <option value="Part-time">Part-time</option>
           <option value="Internship">Internship</option>
@@ -197,7 +186,7 @@ export function Screen32JobList({
           onChange={(e) => setStatus(e.target.value)}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
         >
-          <option value="ALL">Mọi Trạng thái (ALL)</option>
+          <option value="ALL">Mọi trạng thái</option>
           <option value="Active">Active</option>
           <option value="Draft">Draft</option>
           <option value="Paused">Paused</option>
@@ -212,13 +201,13 @@ export function Screen32JobList({
             <option value="newest">Mới nhất</option>
             <option value="salary_desc">Lương giảm dần</option>
             <option value="salary_asc">Lương tăng dần</option>
-            <option value="applicants_desc">Nhiều đơn nhất</option>
+            <option value="applicants_desc">Nhiều ứng viên nhất</option>
           </select>
           <button
             type="submit"
             className="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
           >
-            Lọc
+            Tìm
           </button>
         </div>
       </form>
@@ -227,26 +216,26 @@ export function Screen32JobList({
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-100 text-xs uppercase text-slate-700">
-              <th className="px-3 py-2.5">ID</th>
-              <th className="px-3 py-2.5">Tin tuyển dụng & Công ty</th>
-              <th className="px-3 py-2.5">Cấp bậc / Loại</th>
+              <th className="px-3 py-2.5">Mã</th>
+              <th className="px-3 py-2.5">Vị trí & Công ty</th>
+              <th className="px-3 py-2.5">Cấp bậc</th>
               <th className="px-3 py-2.5">Mức lương</th>
               <th className="px-3 py-2.5">Trạng thái</th>
-              <th className="px-3 py-2.5 text-center">Số đơn</th>
-              <th className="px-3 py-2.5 text-right">Thao tác trực tiếp</th>
+              <th className="px-3 py-2.5 text-center">Ứng viên</th>
+              <th className="px-3 py-2.5 text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
                 <td colSpan={7} className="px-3 py-6 text-center text-slate-500">
-                  Đang truy vấn `sp_SearchJobPostings`...
+                  Đang tải danh sách...
                 </td>
               </tr>
             ) : jobs.length === 0 ? (
               <tr>
                 <td colSpan={7} className="px-3 py-6 text-center text-slate-500">
-                  Không tìm thấy tin tuyển dụng phù hợp bộ lọc.
+                  Không có tin tuyển dụng phù hợp.
                 </td>
               </tr>
             ) : (
@@ -256,7 +245,7 @@ export function Screen32JobList({
                   <td className="px-3 py-3">
                     <div className="font-semibold text-slate-900">{job.Title}</div>
                     <div className="text-xs text-slate-600">
-                      {job.Company_Name} (Employer #{job.EmployerID}) • {job.Work_Address}
+                      {job.Company_Name} • {job.Work_Address}
                     </div>
                   </td>
                   <td className="px-3 py-3 text-xs">

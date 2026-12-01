@@ -1,9 +1,4 @@
-/**
- * MÀN HÌNH 3.3 — THỐNG KÊ TUYỂN DỤNG (`sp_GetCompanyRecruitmentAnalytics` - GROUP BY / HAVING)
- * & TRÌNH DIỄN 2 HÀM DÙNG CURSOR MỤC 2.4 (`fn_CalculateCandidateJobMatchScore` & `fn_CalculateResumeExperienceMonths`)
- * Thành viên phụ trách: Phạm Nguyễn Nhật Minh (2452764) & Nguyễn Đình Phúc (2452999)
- * Ranh giới file (CONTRIBUTING.md): frontend/src/components/Screen33_AnalyticsAndFunctions/
- */
+// Màn hình 3.3: Thống kê tuyển dụng & Đánh giá hồ sơ (Phụ trách: Nhật Minh - 2452764 & Đình Phúc - 2452999)
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../lib/api';
 import type {
@@ -97,14 +92,8 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
         </div>
       )}
 
-      {/* Phần A: Bảng thống kê Mục 2.3.2 (Aggregate + GROUP BY + HAVING) */}
       <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-bold text-emerald-900">
-          Màn hình 3.3 (Phần A) — Thống kê Tuyển dụng Công ty (`sp_GetCompanyRecruitmentAnalytics`)
-        </h2>
-        <p className="mb-4 text-sm text-slate-600">
-          Truy vấn liên bảng dùng `COUNT / SUM / AVG / MAX` + `WHERE` + `GROUP BY` + `HAVING` + `ORDER BY`
-        </p>
+        <h2 className="mb-4 text-lg font-bold text-emerald-900">Thống kê tuyển dụng theo công ty</h2>
 
         <form
           onSubmit={handleFilterAnalytics}
@@ -115,10 +104,10 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
             onChange={(e) => setIndustryId(e.target.value === '' ? '' : Number(e.target.value))}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           >
-            <option value="">-- Mọi Ngành chính (WHERE) --</option>
+            <option value="">Tất cả ngành nghề</option>
             {lookups.industries.map((ind) => (
               <option key={ind.IndustryID} value={ind.IndustryID}>
-                {ind.IndustryName} (JobCount={ind.JobCount})
+                {ind.IndustryName} ({ind.JobCount})
               </option>
             ))}
           </select>
@@ -139,7 +128,7 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
             min={0}
             value={minJobs}
             onChange={(e) => setMinJobs(Number(e.target.value))}
-            placeholder="HAVING Min Jobs"
+            placeholder="Số tin tối thiểu"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           />
           <input
@@ -147,7 +136,7 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
             min={0}
             value={minApplications}
             onChange={(e) => setMinApplications(Number(e.target.value))}
-            placeholder="HAVING Min Apps"
+            placeholder="Số đơn tối thiểu"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           />
           <div className="flex gap-2">
@@ -164,7 +153,7 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
               type="submit"
               className="shrink-0 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
             >
-              Chạy
+              Lọc
             </button>
           </div>
         </form>
@@ -174,9 +163,9 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
             <thead>
               <tr className="border-b border-slate-200 bg-slate-100 text-xs uppercase text-slate-700">
                 <th className="px-3 py-2">Công ty</th>
-                <th className="px-3 py-2">Ngành chính</th>
-                <th className="px-3 py-2 text-center">Open_Positions (B)</th>
-                <th className="px-3 py-2 text-center">Số tin kỳ lọc</th>
+                <th className="px-3 py-2">Lĩnh vực</th>
+                <th className="px-3 py-2 text-center">Tin đang mở</th>
+                <th className="px-3 py-2 text-center">Tổng tin kỳ lọc</th>
                 <th className="px-3 py-2 text-center">Tổng đơn</th>
                 <th className="px-3 py-2 text-right">Lương trần TB</th>
               </tr>
@@ -195,7 +184,7 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
                   <td className="px-3 py-2.5 text-center">{r.TotalJobsInPeriod}</td>
                   <td className="px-3 py-2.5 text-center font-semibold">{r.TotalApplications}</td>
                   <td className="px-3 py-2.5 text-right">
-                    {(r.AvgMaxSalary / 1_000_000).toFixed(1)} triệu VND
+                    {(r.AvgMaxSalary / 1_000_000).toFixed(1)} triệu
                   </td>
                 </tr>
               ))}
@@ -204,15 +193,11 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
         </div>
       </div>
 
-      {/* Phần B: Trình diễn 2 Hàm dùng CURSOR Mục 2.4 */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h3 className="text-base font-bold text-emerald-900">
-            Hàm 2.4.1 — `fn_CalculateCandidateJobMatchScore` (Cursor Kỹ năng)
+          <h3 className="mb-3 text-base font-bold text-emerald-900">
+            Đánh giá mức độ phù hợp Ứng viên — Công việc
           </h3>
-          <p className="mb-4 text-xs text-slate-600">
-            Duyệt `CURSOR` qua `JOB_SKILL` + `SKILL`, kết hợp kinh nghiệm & mức lương kỳ vọng (0..100đ)
-          </p>
           <div className="space-y-3">
             <select
               value={selectedCandidateId}
@@ -221,7 +206,7 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
             >
               {lookups.candidates.map((c) => (
                 <option key={c.CandidateID} value={c.CandidateID}>
-                  #{c.CandidateID} — {c.FullName} ({c.Expected_Position})
+                  {c.FullName} — {c.Expected_Position}
                 </option>
               ))}
             </select>
@@ -241,23 +226,20 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
               onClick={() => void handleRunMatchScore()}
               className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
             >
-              Chấm điểm độ phù hợp
+              Tính điểm phù hợp
             </button>
             {matchScore !== null && (
               <div className="rounded-lg bg-emerald-50 p-3 text-sm font-bold text-emerald-900">
-                Điểm độ khớp hồ sơ: {matchScore} / 100 điểm
+                Độ phù hợp: {matchScore} / 100 điểm
               </div>
             )}
           </div>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h3 className="text-base font-bold text-emerald-900">
-            Hàm 2.4.2 — `fn_CalculateResumeExperienceMonths` (Cursor Gộp tháng trùng)
+          <h3 className="mb-3 text-base font-bold text-emerald-900">
+            Tính kinh nghiệm thực tế theo hồ sơ CV
           </h3>
-          <p className="mb-4 text-xs text-slate-600">
-            Duyệt `CURSOR` trên `WORK_EXPERIENCE` gộp khoảng thời gian chồng lấp (Interval Merging)
-          </p>
           <div className="space-y-3">
             <select
               value={selectedResumeId}
@@ -266,7 +248,7 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
             >
               {lookups.resumes.map((r) => (
                 <option key={r.ResumeID} value={r.ResumeID}>
-                  Resume #{r.ResumeID} — {r.Title}
+                  CV #{r.ResumeID} — {r.Title}
                 </option>
               ))}
             </select>
@@ -275,11 +257,11 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
               onClick={() => void handleRunResumeExperience()}
               className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
             >
-              Tính tổng tháng kinh nghiệm thực tế
+              Tính số tháng kinh nghiệm
             </button>
             {expResult !== null && (
               <div className="rounded-lg bg-emerald-50 p-3 text-sm font-bold text-emerald-900">
-                Kết quả gộp không trùng: {expResult.months} tháng (~{expResult.years} năm)
+                Tổng thời gian: {expResult.months} tháng (~{expResult.years} năm)
               </div>
             )}
           </div>

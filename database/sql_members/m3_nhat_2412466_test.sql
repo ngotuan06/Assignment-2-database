@@ -1,9 +1,7 @@
--- ============================================================================
 -- MODULE ĐỘC LẬP 3 — BỘ TEST ĐỘC LẬP CHO PHẦN CỦA HUỲNH MINH NHẬT (2412466)
 -- Kiểm chứng Mục 2.1 (sp_Insert/Update/DeleteJobPosting) và Mục 2.4.1
 -- (fn_CalculateCandidateJobMatchScore) trên CSDL 20 bảng chuẩn Final.drawio
 -- mà KHÔNG cần đợi m1, m2, m4, m5!
--- ============================================================================
 
 USE recruitment_db;
 
@@ -30,9 +28,7 @@ BEGIN
     );
     TRUNCATE TABLE _nhat_test_results;
 
-    -- ========================================================================
     -- TESTS 1..4: Negative Insert validations (isolated CONTINUE HANDLER)
-    -- ========================================================================
     BEGIN
         DECLARE v_caught  INT DEFAULT 0;
         DECLARE v_err_msg VARCHAR(255) DEFAULT NULL;
@@ -88,9 +84,7 @@ BEGIN
                 IF(v_caught = 1 AND v_err_msg LIKE '[VALIDATION]%', 'PASS', 'FAIL'));
     END;
 
-    -- ========================================================================
     -- TESTS 5..6: Positive Insert & Update (NO CONTINUE HANDLER so errors surface!)
-    -- ========================================================================
     -- TEST 5: Valid Insert succeeds cleanly across JOB_POSTING + JOB_IN_CATEGORY
     CALL sp_InsertJobPosting(
         1, 7, 'Nhat Module Demo Backend Job', 'Mid-level', 25000000, 42000000,
@@ -119,9 +113,7 @@ BEGIN
             CONCAT(COALESCE(v_title_after, 'NULL'), ' | Cat6=', v_cat_cnt),
             IF(v_title_after = 'Nhat Module Demo Job Updated' AND v_cat_cnt = 1 AND v_addr_after LIKE 'Đà Nẵng%', 'PASS', 'FAIL'));
 
-    -- ========================================================================
     -- TEST 7: Update conflict when reverting job with applications back to 'Draft'
-    -- ========================================================================
     BEGIN
         DECLARE v_caught  INT DEFAULT 0;
         DECLARE v_err_msg VARCHAR(255) DEFAULT NULL;
@@ -145,18 +137,14 @@ BEGIN
                 IF(v_caught = 1 AND v_err_msg LIKE '[CONFLICT]%', 'PASS', 'FAIL'));
     END;
 
-    -- ========================================================================
     -- TEST 8: Positive Delete removes clean job (0 candidate applications)
-    -- ========================================================================
     CALL sp_DeleteJobPosting(v_new_job_id, 7);
     SELECT COUNT(*) INTO v_exists_cnt FROM JOB_POSTING WHERE JobID = v_new_job_id;
     INSERT INTO _nhat_test_results (SectionCode, TestName, Expected, Actual, Verdict)
     VALUES ('2.1', 'sp_DeleteJobPosting removes clean job with 0 applications', '0 remaining',
             CAST(v_exists_cnt AS CHAR), IF(v_exists_cnt = 0, 'PASS', 'FAIL'));
 
-    -- ========================================================================
     -- TESTS 9..10: Negative Delete guards (applications & cross-company)
-    -- ========================================================================
     BEGIN
         DECLARE v_caught  INT DEFAULT 0;
         DECLARE v_err_msg VARCHAR(255) DEFAULT NULL;
@@ -184,9 +172,7 @@ BEGIN
                 IF(v_caught = 1 AND v_err_msg LIKE '[FORBIDDEN]%', 'PASS', 'FAIL'));
     END;
 
-    -- ========================================================================
     -- TEST 11: Positive Cursor Match Score (NO CONTINUE HANDLER!)
-    -- ========================================================================
     SET v_score_match = fn_CalculateCandidateJobMatchScore(1, 1);
     SET v_score_other = fn_CalculateCandidateJobMatchScore(4, 1);
     INSERT INTO _nhat_test_results (SectionCode, TestName, Expected, Actual, Verdict)
@@ -195,9 +181,7 @@ BEGIN
             CONCAT('Cand1=', v_score_match, ', Cand4=', v_score_other),
             IF(v_score_match >= 85 AND v_score_match > v_score_other, 'PASS', 'FAIL'));
 
-    -- ========================================================================
     -- TEST 12: Negative Cursor Match Score validation
-    -- ========================================================================
     BEGIN
         DECLARE v_caught  INT DEFAULT 0;
         DECLARE v_err_msg VARCHAR(255) DEFAULT NULL;

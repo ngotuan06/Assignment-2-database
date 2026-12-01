@@ -1,8 +1,6 @@
--- ==============================================================================
 -- ASSIGNMENT 2 - DATABASE SYSTEMS (CO2013 - HCMUT) - CLASS CC03 - GROUP 2
 -- FILE: sql_base/03_verify_schema_and_seed.sql
 -- KIỂM CHỨNG TỰ ĐỘNG MỤC 1.1 (ĐÚNG 20 BẢNG THEO Final.drawio) & MỤC 1.2 (>= 5 DÒNG/BẢNG)
--- ==============================================================================
 
 USE recruitment_db;
 

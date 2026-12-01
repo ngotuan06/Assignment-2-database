@@ -1,19 +1,15 @@
--- ==============================================================================
 -- ASSIGNMENT 2 - DATABASE SYSTEMS (CO2013 - HCMUT) - CLASS CC03 - GROUP 2
 -- HỆ THỐNG TUYỂN DỤNG TRỰC TUYẾN (ONLINE RECRUITMENT PLATFORM)
 -- DBMS: MySQL 8.0+
 -- FILE: sql_base/01_schema_chot.sql
 -- ÁNH XẠ CHÍNH XÁC 1-1 TỪ SƠ ĐỒ EERD ĐÃ SỬA: Final.drawio (Tab 1: EERD Phan 4)
 -- QUY MÔ CHỐT: ĐÚNG 20 BẢNG (0 bảng thừa, 0 chức năng đã bỏ)
--- ==============================================================================
 
 DROP DATABASE IF EXISTS recruitment_db;
 CREATE DATABASE recruitment_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE recruitment_db;
 
--- ==============================================================================
 -- NHÓM 1: DANH MỤC NỀN TẢNG (3 BẢNG: INDUSTRY, JOB_CATEGORY, SKILL)
--- ==============================================================================
 
 -- 1. INDUSTRY (Lĩnh vực ngành nghề + Quan hệ đệ quy 1:N PARENT_OF)
 CREATE TABLE INDUSTRY (
@@ -55,9 +51,7 @@ CREATE TABLE SKILL (
     CONSTRAINT UQ_SKILL_Name        UNIQUE (SkillName)
 ) ENGINE=InnoDB;
 
--- ==============================================================================
 -- NHÓM 2: TÀI KHOẢN & ỨNG VIÊN (3 BẢNG: USER, USER_PHONE, CANDIDATE)
--- ==============================================================================
 
 -- 4. USER (Thực thể cha - Tổng quát hóa toàn phần rời nhau '= d' sang CANDIDATE & EMPLOYER)
 CREATE TABLE `USER` (
@@ -114,9 +108,7 @@ CREATE TABLE CANDIDATE (
     )
 ) ENGINE=InnoDB;
 
--- ==============================================================================
 -- NHÓM 3: DOANH NGHIỆP & NHÀ TUYỂN DỤNG (3 BẢNG: COMPANY, BRAND_PAGE, EMPLOYER)
--- ==============================================================================
 
 -- 7. COMPANY (Doanh nghiệp + Quan hệ HAS_MAIN_INDUSTRY N:1 tham gia toàn phần '=' với INDUSTRY)
 CREATE TABLE COMPANY (
@@ -173,9 +165,7 @@ CREATE TABLE EMPLOYER (
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
--- ==============================================================================
 -- NHÓM 4: HỒ SƠ CV & THỰC THỂ YẾU (3 BẢNG: RESUME, WORK_EXPERIENCE, EDUCATION)
--- ==============================================================================
 
 -- 10. RESUME (Hồ sơ CV + Quan hệ OWN N:1 toàn phần '=' với CANDIDATE)
 CREATE TABLE RESUME (
@@ -237,9 +227,7 @@ CREATE TABLE EDUCATION (
     CONSTRAINT CK_EDU_Date          CHECK (End_Date IS NULL OR End_Date >= Start_Date)
 ) ENGINE=InnoDB;
 
--- ==============================================================================
 -- NHÓM 5: TIN TUYỂN DỤNG & KỸ NĂNG / DANH MỤC (3 BẢNG: JOB_POSTING, JOB_IN_CATEGORY, JOB_SKILL)
--- ==============================================================================
 
 -- 13. JOB_POSTING (Bảng trung tâm Mục 2.1 - Khớp chính xác 14 thuộc tính trên EERD mới)
 CREATE TABLE JOB_POSTING (
@@ -311,9 +299,7 @@ CREATE TABLE JOB_SKILL (
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
--- ==============================================================================
 -- NHÓM 6: ỨNG TUYỂN & PHỎNG VẤN (2 BẢNG: APPLICATION, INTERVIEW_SCHEDULE)
--- ==============================================================================
 
 -- 16. APPLICATION (Đơn ứng tuyển: kết nối JOB_POSTING qua RECEIVE 1:N và RESUME qua USE 1:N)
 -- Chuẩn 3NF theo đúng Final.drawio: KHÔNG dư cột CandidateID (suy ra qua RESUME.CandidateID)
@@ -354,9 +340,7 @@ CREATE TABLE INTERVIEW_SCHEDULE (
     CONSTRAINT CK_IS_Round          CHECK (Round_Number >= 1)
 ) ENGINE=InnoDB;
 
--- ==============================================================================
 -- NHÓM 7: ĐÁNH GIÁ & TƯƠNG TÁC (3 BẢNG: COMPANY_REVIEW, FOLLOWS, SAVES)
--- ==============================================================================
 
 -- 18. COMPANY_REVIEW (Đánh giá công ty: CANDIDATE 1-N WRITE, COMPANY 1-N RECEIVE)
 CREATE TABLE COMPANY_REVIEW (
@@ -406,9 +390,7 @@ CREATE TABLE SAVES (
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
--- ==============================================================================
 -- SECONDARY INDEXES HỖ TRỢ TRUY VẤN MỤC 2.3 & TÍCH HỢP ỨNG DỤNG MỤC 3
--- ==============================================================================
 CREATE INDEX IDX_JOB_Status_Posted      ON JOB_POSTING (Status, Posted_Date DESC);
 CREATE INDEX IDX_JOB_Company_Status     ON JOB_POSTING (CompanyID, Status);
 CREATE INDEX IDX_JOB_SalaryMax          ON JOB_POSTING (SalaryMax DESC);

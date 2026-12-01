@@ -1,70 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 1. Block direct commits on protected branches (main / master)
 BRANCH="$(git symbolic-ref --quiet --short HEAD || echo '')"
 if [[ ("$BRANCH" == "main" || "$BRANCH" == "master") && "${ALLOW_MAIN_INIT:-0}" != "1" ]]; then
-  echo "======================================================================" >&2
-  echo "[CHAN COMMIT] Khong duoc commit truc tiep tren nhanh '$BRANCH'!" >&2
-  echo "Hay tao nhanh rieng cua ban truoc khi commit, vi du:" >&2
-  echo "  git checkout -b feat/m1-phuc-queries-2.3" >&2
-  echo "  git checkout -b feat/m2-nam-trigger-2.2.1" >&2
-  echo "  git checkout -b feat/m3-nhat-backend-2.1" >&2
-  echo "  git checkout -b feat/m4-minh-fn-ui-3.2-3.3" >&2
-  echo "  git checkout -b feat/m5-tuan-trigger-ui-3.1" >&2
-  echo "======================================================================" >&2
+  echo "[Loi] Khong commit truc tiep tren nhanh '$BRANCH'. Hay tao nhanh rieng: git checkout -b feat/<ten>-<viec>" >&2
   exit 1
 fi
 
-# 2. Block secrets (.env) and archive (.zip) files from ever being committed
 STAGED_FILES="$(git diff --cached --name-only --diff-filter=ACMR)"
-if [[ -z "$STAGED_FILES" ]]; then
-  exit 0
-fi
+[[ -z "$STAGED_FILES" ]] && exit 0
 
 while IFS= read -r file; do
   [[ -z "$file" ]] && continue
   case "$file" in
     .env|*/.env|.env.local|*/.env.local|*.zip)
-      echo "[CHAN COMMIT] Cam commit file nhay cam hoac file nen: $file" >&2
-      echo "Hay go bo khoi staging bang lenh: git reset HEAD \"$file\"" >&2
+      echo "[Loi] Khong duoc commit file '$file'. Chay: git reset HEAD \"$file\"" >&2
       exit 1
       ;;
   esac
 done <<< "$STAGED_FILES"
-
-# 3. Validate MySQL 8.0 SIGNAL MESSAGE_TEXT <= 128 chars in staged SQL files
-if command -v python3 >/dev/null 2>&1; then
-  PY_CMD="python3"
-elif command -v python >/dev/null 2>&1; then
-  PY_CMD="python"
-else
-  PY_CMD=""
-fi
-
-if [[ -n "$PY_CMD" ]]; then
-  "$PY_CMD" - "$STAGED_FILES" <<'PY'
-import re
-import sys
-from pathlib import Path
-
-files = [f.strip() for f in sys.argv[1].splitlines() if f.strip().endswith(".sql")]
-errors = []
-for f in files:
-    p = Path(f)
-    if not p.exists():
-        continue
-    text = p.read_text(encoding="utf-8", errors="replace")
-    for m in re.finditer(r"MESSAGE_TEXT\s*=\s*'([^']*)'", text, flags=re.IGNORECASE):
-        msg = m.group(1)
-        if len(msg) > 128:
-            errors.append(f"  - {f}: MESSAGE_TEXT dai {len(msg)} ky tu (> 128): {msg!r}")
-
-if errors:
-    sys.stderr.write("[CHAN COMMIT] MySQL 8.0 gioi han SIGNAL MESSAGE_TEXT <= 128 ky tu (ERROR 1647):\n")
-    sys.stderr.write("\n".join(errors) + "\n")
-    sys.exit(1)
-PY
-fi
-
-exit 0

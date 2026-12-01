@@ -1,21 +1,17 @@
--- ============================================================================
 -- MODULE ĐỘC LẬP 3 (HOÀN CHỈNH 100%) — HUỲNH MINH NHẬT (MSSV: 2412466)
 -- MỤC 2.1: 3 STORED PROCEDURES CRUD TRÊN BẢNG TRỌNG TÂM `JOB_POSTING`
 -- MỤC 2.4.1: STORED FUNCTION DÙNG CURSOR `fn_CalculateCandidateJobMatchScore`
 -- Database: recruitment_db (20 bảng chuẩn theo Final.drawio — database/sql_base/01_schema_chot.sql)
 -- Lệnh tự kiểm thử độc lập (chạy trong Codespace hoặc máy cá nhân):
 --   bash scripts/run_member_sql.sh m3_nhat
--- ============================================================================
 
 USE recruitment_db;
 
 DELIMITER $$
 
--- ============================================================================
 -- MỤC 2.1.1 — INSERT STORED PROCEDURE CHO `JOB_POSTING`
 -- Tác giả: Huỳnh Minh Nhật (2412466)
 -- Khớp chính xác các thuộc tính của JOB_POSTING & BELONGS_TO trên Final.drawio
--- ============================================================================
 DROP PROCEDURE IF EXISTS sp_InsertJobPosting$$
 CREATE PROCEDURE sp_InsertJobPosting(
     IN p_CompanyID      INT,
@@ -185,10 +181,8 @@ BEGIN
     SELECT v_new_job_id AS job_id;
 END$$
 
--- ============================================================================
 -- MỤC 2.1.2 — UPDATE STORED PROCEDURE CHO `JOB_POSTING`
 -- Tác giả: Huỳnh Minh Nhật (2412466)
--- ============================================================================
 DROP PROCEDURE IF EXISTS sp_UpdateJobPosting$$
 CREATE PROCEDURE sp_UpdateJobPosting(
     IN p_JobID          INT,
@@ -346,7 +340,6 @@ BEGIN
     SELECT p_JobID AS job_id;
 END$$
 
--- ============================================================================
 -- MỤC 2.1.3 — DELETE STORED PROCEDURE CHO `JOB_POSTING`
 -- Tác giả: Huỳnh Minh Nhật (2412466)
 -- Chính sách xóa nghiệp vụ (theo yêu cầu task.docx Mục 2.1):
@@ -359,7 +352,6 @@ END$$
 --           tự động dọn sạch nhờ `ON DELETE CASCADE`.
 --   - CẤM XÓA khi đã có >= 1 `APPLICATION`: bảo toàn lịch sử ứng tuyển & lịch phỏng vấn;
 --     hướng dẫn HR cập nhật `Status = 'Closed'` thay vì xóa vật lý.
--- ============================================================================
 DROP PROCEDURE IF EXISTS sp_DeleteJobPosting$$
 CREATE PROCEDURE sp_DeleteJobPosting(
     IN p_JobID      INT,
@@ -412,7 +404,6 @@ BEGIN
     SELECT p_JobID AS deleted_job_id;
 END$$
 
--- ============================================================================
 -- MỤC 2.4.1 — STORED FUNCTION DÙNG CURSOR: CHẤM ĐIỂM ĐỘ PHÙ HỢP ỨNG VIÊN - VIỆC LÀM
 -- Tác giả: Huỳnh Minh Nhật (2412466)
 -- Thỏa đầy đủ rubric task.docx Mục 2.4:
@@ -424,7 +415,6 @@ END$$
 --         đối chiếu hồ sơ ứng viên (`CANDIDATE`, `RESUME`, `WORK_EXPERIENCE`)
 --       + Điểm kinh nghiệm (tối đa 20đ): `CANDIDATE.Years_Of_Experience` vs `JobLevel`
 --       + Điểm kỳ vọng lương (tối đa 20đ): `Wage_Min/Wage_Max` vs `SalaryMin/SalaryMax`
--- ============================================================================
 DROP FUNCTION IF EXISTS fn_CalculateCandidateJobMatchScore$$
 CREATE FUNCTION fn_CalculateCandidateJobMatchScore(
     p_CandidateID INT,
