@@ -1,8 +1,8 @@
-// Màn hình 3.1: Thêm / Sửa / Xóa tin tuyển dụng (Phụ trách: Thân Ngô Tuấn - 2453366)
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../lib/api';
 import type {
   EmploymentType,
+  JobCreateInput,
   JobLevel,
   JobStatus,
   LookupsResponse,
@@ -15,400 +15,408 @@ interface Screen31Props {
   onSavedOrDeleted: () => void;
 }
 
-const JOB_LEVELS: JobLevel[] = [
-  'Intern',
-  'Fresher',
-  'Junior',
-  'Mid-level',
-  'Senior',
-  'Leader',
-  'Manager',
-  'Director',
-];
-
-const EMPLOYMENT_TYPES: EmploymentType[] = [
-  'Full-time',
-  'Part-time',
-  'Contract',
-  'Internship',
-  'Freelance',
-];
-
-const JOB_STATUSES: JobStatus[] = ['Draft', 'Active', 'Paused', 'Closed', 'Expired'];
-
 export function Screen31JobForm({
   lookups,
   editingJobId,
   onClearEditing,
   onSavedOrDeleted,
 }: Screen31Props) {
-  const [companyId, setCompanyId] = useState<number>(lookups.companies[0]?.CompanyID ?? 1);
-  const [employerId, setEmployerId] = useState<number>(lookups.employers[0]?.EmployerID ?? 7);
-  const [categoryId, setCategoryId] = useState<number>(lookups.categories[0]?.CategoryID ?? 1);
-  const [title, setTitle] = useState('');
-  const [jobLevel, setJobLevel] = useState<JobLevel>('Junior');
-  const [employmentType, setEmploymentType] = useState<EmploymentType>('Full-time');
-  const [status, setStatus] = useState<JobStatus>('Active');
-  const [isNegotiable, setIsNegotiable] = useState(false);
-  const [salaryMin, setSalaryMin] = useState('18000000');
-  const [salaryMax, setSalaryMax] = useState('32000000');
-  const [workAddress, setWorkAddress] = useState('');
-  const [workingHours, setWorkingHours] = useState('Thứ 2 - Thứ 6 (08:30 - 17:30)');
-  const [description, setDescription] = useState('');
-  const [requirement, setRequirement] = useState('');
+  const [actingEmployerId, setActingEmployerId] = useState<number>(
+    lookups.employers[0]?.EmployerID ?? 7
+  );
 
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const initialFormState: JobCreateInput = {
+    company_id: lookups.companies[0]?.CompanyID ?? 1,
+    employer_id: actingEmployerId,
+    title: '',
+    job_level: 'Mid-level' as JobLevel,
+    salary_min: 15000000,
+    salary_max: 25000000,
+    work_address: 'TP. Hồ Chí Minh',
+    is_negotiable: 0,
+    employment_type: 'Full-time' as EmploymentType,
+    working_hours: '8h/ngày (Thứ 2 - Thứ 6)',
+    status: 'Active' as JobStatus,
+    description: '',
+    requirement: '',
+    category_id: lookups.categories[0]?.CategoryID ?? 1,
+  };
+
+  const [formData, setFormData] = useState<JobCreateInput>(initialFormState);
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+
+  const handleEmployerChange = (empId: number) => {
+    setActingEmployerId(empId);
+    const emp = lookups.employers.find((e) => e.EmployerID === empId);
+    setFormData((prev) => ({
+      ...prev,
+      employer_id: empId,
+      company_id: emp?.CompanyID ?? prev.company_id,
+    }));
+  };
+
+  // Nạp chi tiết tin bằng api.getJobDetail
+  const loadEditingJob = useCallback(async (jobId: number) => {
+    setLoading(true);
+    setFeedback(null);
+    try {
+      const job = await api.getJobDetail(jobId);
+      setFormData({
+        company_id: job.CompanyID,
+        employer_id: job.EmployerID,
+        title: job.Title,
+        job_level: job.JobLevel as JobLevel,
+        salary_min: job.SalaryMin ?? 0,
+        salary_max: job.SalaryMax ?? 0,
+        work_address: job.Work_Address,
+        is_negotiable: job.IsNegotiable,
+        employment_type: job.EmploymentType as EmploymentType,
+        working_hours: job.WorkingHours ?? '',
+        status: job.Status as JobStatus,
+        description: job.Description ?? '',
+        requirement: job.Requirement ?? '',
+        category_id: job.primary_category_id ?? lookups.categories[0]?.CategoryID ?? 1,
+      });
+      setActingEmployerId(job.EmployerID);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [lookups.categories]);
 
   useEffect(() => {
-    if (!editingJobId) return;
-    let cancelled = false;
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    api
-      .getJobDetail(editingJobId)
-      .then((job) => {
-        if (cancelled) return;
-        setCompanyId(job.CompanyID);
-        setEmployerId(job.EmployerID);
-        if (job.primary_category_id) setCategoryId(job.primary_category_id);
-        setTitle(job.Title);
-        setJobLevel(job.JobLevel);
-        setEmploymentType(job.EmploymentType);
-        setStatus(job.Status);
-        setIsNegotiable(job.IsNegotiable === 1);
-        setSalaryMin(job.SalaryMin !== null ? String(job.SalaryMin) : '');
-        setSalaryMax(job.SalaryMax !== null ? String(job.SalaryMax) : '');
-        setWorkAddress(job.Work_Address);
-        setWorkingHours(job.WorkingHours ?? '');
-        setDescription(job.Description ?? '');
-        setRequirement(job.Requirement ?? '');
-      })
-      .catch((err: Error) => {
-        if (!cancelled) setErrorMsg(err.message);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [editingJobId]);
-
-  const resetForm = () => {
-    onClearEditing();
-    setTitle('');
-    setWorkAddress('');
-    setDescription('');
-    setRequirement('');
-    setIsNegotiable(false);
-    setSalaryMin('18000000');
-    setSalaryMax('32000000');
-    setStatus('Active');
-    setErrorMsg(null);
-  };
+    if (editingJobId) {
+      void loadEditingJob(editingJobId);
+    } else {
+      setFormData(initialFormState);
+    }
+  }, [editingJobId, loadEditingJob]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
-    setSuccessMsg(null);
+    setFeedback(null);
+    setLoading(true);
 
-    if (title.trim().length < 3) {
-      setErrorMsg('Tiêu đề tin tuyển dụng phải có ít nhất 3 ký tự.');
-      return;
-    }
-    if (!workAddress.trim()) {
-      setErrorMsg('Vui lòng nhập địa điểm làm việc.');
-      return;
-    }
-
-    const parsedMin = salaryMin.trim() === '' ? null : Number(salaryMin);
-    const parsedMax = salaryMax.trim() === '' ? null : Number(salaryMax);
-
-    setSubmitting(true);
     try {
       if (editingJobId) {
-        const res = await api.updateJob(editingJobId, {
-          employer_id: employerId,
-          title,
-          job_level: jobLevel,
-          salary_min: parsedMin,
-          salary_max: parsedMax,
-          work_address: workAddress,
-          is_negotiable: isNegotiable ? 1 : 0,
-          employment_type: employmentType,
-          working_hours: workingHours || null,
-          status,
-          description,
-          requirement: requirement || null,
-          category_id: categoryId,
+        await api.updateJob(editingJobId, {
+          employer_id: formData.employer_id,
+          title: formData.title,
+          job_level: formData.job_level,
+          salary_min: formData.salary_min,
+          salary_max: formData.salary_max,
+          work_address: formData.work_address,
+          is_negotiable: formData.is_negotiable,
+          employment_type: formData.employment_type,
+          working_hours: formData.working_hours,
+          status: formData.status,
+          description: formData.description,
+          requirement: formData.requirement,
+          category_id: formData.category_id,
         });
-        setSuccessMsg(`Đã cập nhật tin tuyển dụng #${res.job_id}.`);
+        setFeedback({
+          type: 'success',
+          text: `[m5_tuan] Cập nhật thành công tin tuyển dụng #${editingJobId}! Chuỗi thuộc tính dẫn xuất B -> A (Open_Positions -> JobCount) đã tự động cập nhật.`,
+        });
       } else {
-        const res = await api.createJob({
-          company_id: companyId,
-          employer_id: employerId,
-          title,
-          job_level: jobLevel,
-          salary_min: parsedMin,
-          salary_max: parsedMax,
-          work_address: workAddress,
-          is_negotiable: isNegotiable ? 1 : 0,
-          employment_type: employmentType,
-          working_hours: workingHours || null,
-          status,
-          description,
-          requirement: requirement || null,
-          category_id: categoryId,
+        const res = await api.createJob(formData);
+        setFeedback({
+          type: 'success',
+          text: `[m5_tuan] Đăng tin mới thành công! Mã tin: #${res.job_id}. Chuỗi trigger đã tự cập nhật.`,
         });
-        setSuccessMsg(`Đã đăng tin mới #${res.job_id}.`);
-        resetForm();
+        setFormData(initialFormState);
       }
       onSavedOrDeleted();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : String(err),
+      });
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   };
 
   const handleDeleteCurrent = async () => {
     if (!editingJobId) return;
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    setSubmitting(true);
+    if (!window.confirm(`[m5_tuan] Xác nhận xóa tin tuyển dụng #${editingJobId}?`)) return;
+
+    setFeedback(null);
+    setLoading(true);
     try {
-      const res = await api.deleteJob(editingJobId, employerId);
-      setSuccessMsg(`Đã xóa tin tuyển dụng #${res.deleted_job_id}.`);
-      resetForm();
+      await api.deleteJob(editingJobId, actingEmployerId);
+      setFeedback({
+        type: 'success',
+        text: `[m5_tuan] Đã xóa thành công tin tuyển dụng #${editingJobId}.`,
+      });
+      onClearEditing();
+      setFormData(initialFormState);
       onSavedOrDeleted();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : String(err),
+      });
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-        <h2 className="text-lg font-bold text-emerald-900">
-          {editingJobId ? `Chỉnh sửa tin tuyển dụng #${editingJobId}` : 'Đăng tin tuyển dụng mới'}
-        </h2>
-        {editingJobId && (
-          <button
-            type="button"
-            onClick={resetForm}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            + Tạo tin mới
-          </button>
-        )}
-      </div>
-
-      {errorMsg && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800">
-          {errorMsg}
-        </div>
-      )}
-      {successMsg && (
-        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">
-          {successMsg}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-600">Công ty</label>
-          <select
-            value={companyId}
-            disabled={Boolean(editingJobId)}
-            onChange={(e) => setCompanyId(Number(e.target.value))}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
-          >
-            {lookups.companies.map((c) => (
-              <option key={c.CompanyID} value={c.CompanyID}>
-                {c.Company_Name} ({c.VerifiedStatus})
-              </option>
-            ))}
-          </select>
+          <h2 className="text-lg font-bold text-emerald-900">
+            {editingJobId ? `Chỉnh sửa tin tuyển dụng #${editingJobId}` : 'Màn hình 3.1: Quản lý Bài đăng (Thêm / Sửa / Xóa)'}
+          </h2>
+          <p className="text-xs text-slate-500">
+            Phụ trách: Thân Ngô Tuấn (MSSV: 2453366) — Tích hợp SP Mục 2.1 & Chuỗi Trigger dẫn xuất Mục 2.2.2
+          </p>
         </div>
-
-        <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-600">Nhà tuyển dụng</label>
+        <div className="flex items-center gap-2 text-xs">
+          <span className="font-semibold text-slate-600">Tài khoản HR thực hiện:</span>
           <select
-            value={employerId}
-            onChange={(e) => setEmployerId(Number(e.target.value))}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            value={actingEmployerId}
+            onChange={(e) => handleEmployerChange(Number(e.target.value))}
+            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium"
           >
             {lookups.employers.map((emp) => (
               <option key={emp.EmployerID} value={emp.EmployerID}>
-                {emp.FullName} — {emp.Company_Name} ({emp.Business_License_Status})
+                {emp.FullName} ({emp.Company_Name})
               </option>
             ))}
           </select>
         </div>
+      </div>
 
-        <div className="md:col-span-2">
-          <label className="mb-1 block text-xs font-semibold text-slate-600">Tiêu đề công việc *</label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="VD: Backend Engineer (Python / FastAPI)"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
+      {feedback && (
+        <div
+          className={`rounded-lg border p-3 text-sm font-medium ${feedback.type === 'error'
+              ? 'border-red-200 bg-red-50 text-red-800'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+            }`}
+        >
+          {feedback.text}
         </div>
+      )}
 
-        <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-600">Danh mục nghề nghiệp *</label>
-          <select
-            value={categoryId}
-            onChange={(e) => setCategoryId(Number(e.target.value))}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          >
-            {lookups.categories.map((cat) => (
-              <option key={cat.CategoryID} value={cat.CategoryID}>
-                {cat.Level > 1 ? '↳ ' : ''}
-                {cat.CategoryName}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Cấp bậc</label>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Công ty tuyển dụng (*)</label>
             <select
-              value={jobLevel}
-              onChange={(e) => setJobLevel(e.target.value as JobLevel)}
-              className="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm"
+              value={formData.company_id}
+              onChange={(e) => setFormData({ ...formData, company_id: Number(e.target.value) })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             >
-              {JOB_LEVELS.map((lvl) => (
-                <option key={lvl} value={lvl}>
-                  {lvl}
+              {lookups.companies.map((c) => (
+                <option key={c.CompanyID} value={c.CompanyID}>
+                  {c.Company_Name}
                 </option>
               ))}
             </select>
           </div>
+
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Loại hình</label>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Danh mục ngành nghề (*)</label>
             <select
-              value={employmentType}
-              onChange={(e) => setEmploymentType(e.target.value as EmploymentType)}
-              className="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm"
+              value={formData.category_id}
+              onChange={(e) => setFormData({ ...formData, category_id: Number(e.target.value) })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             >
-              {EMPLOYMENT_TYPES.map((et) => (
-                <option key={et} value={et}>
-                  {et}
+              {lookups.categories.map((cat) => (
+                <option key={cat.CategoryID} value={cat.CategoryID}>
+                  {cat.CategoryName}
                 </option>
               ))}
             </select>
           </div>
+
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Trạng thái</label>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Trạng thái bài đăng (*)</label>
             <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as JobStatus)}
-              className="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm"
+              value={formData.status}
+              onChange={(e) => setFormData({ ...formData, status: e.target.value as JobStatus })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-emerald-900"
             >
-              {JOB_STATUSES.map((st) => (
-                <option key={st} value={st}>
-                  {st}
-                </option>
-              ))}
+              <option value="Active">Active (Kích hoạt)</option>
+              <option value="Draft">Draft (Bản nháp)</option>
+              <option value="Paused">Paused (Tạm dừng)</option>
+              <option value="Closed">Closed (Đã đóng)</option>
             </select>
           </div>
         </div>
 
-        <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-600">Lương tối thiểu (VND)</label>
-          <input
-            type="number"
-            value={salaryMin}
-            onChange={(e) => setSalaryMin(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-xs font-bold text-slate-700">
+              Tiêu đề vị trí tuyển dụng <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={formData.title}
+              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+              placeholder="Ví dụ: Senior Java Backend Engineer"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Cấp bậc (*)</label>
+            <select
+              value={formData.job_level}
+              onChange={(e) => setFormData({ ...formData, job_level: e.target.value as JobLevel })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            >
+              <option value="Intern">Intern</option>
+              <option value="Fresher">Fresher</option>
+              <option value="Junior">Junior</option>
+              <option value="Mid-level">Mid-level</option>
+              <option value="Senior">Senior</option>
+              <option value="Leader">Leader</option>
+              <option value="Manager">Manager</option>
+            </select>
+          </div>
         </div>
 
-        <div>
-          <label className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-600">
-            <span>Lương tối đa (VND)</span>
-            <label className="inline-flex items-center gap-1.5 font-normal text-slate-700">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Lương tối thiểu (VND)</label>
+            <input
+              type="number"
+              value={formData.salary_min ?? 0}
+              onChange={(e) => setFormData({ ...formData, salary_min: Number(e.target.value) })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Lương tối đa (VND)</label>
+            <input
+              type="number"
+              value={formData.salary_max ?? 0}
+              onChange={(e) => setFormData({ ...formData, salary_max: Number(e.target.value) })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Loại hình</label>
+            <select
+              value={formData.employment_type}
+              onChange={(e) => setFormData({ ...formData, employment_type: e.target.value as EmploymentType })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            >
+              <option value="Full-time">Full-time</option>
+              <option value="Part-time">Part-time</option>
+              <option value="Contract">Contract</option>
+              <option value="Internship">Internship</option>
+              <option value="Freelance">Freelance</option>
+            </select>
+          </div>
+
+          <div className="flex items-center pt-5">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
-                checked={isNegotiable}
-                onChange={(e) => setIsNegotiable(e.target.checked)}
+                checked={formData.is_negotiable === 1}
+                onChange={(e) => setFormData({ ...formData, is_negotiable: e.target.checked ? 1 : 0 })}
+                className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
               />
-              Thỏa thuận
+              Lương thỏa thuận
             </label>
-          </label>
-          <input
-            type="number"
-            value={salaryMax}
-            onChange={(e) => setSalaryMax(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
+          </div>
         </div>
 
-        <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-600">Địa điểm làm việc *</label>
-          <input
-            type="text"
-            value={workAddress}
-            onChange={(e) => setWorkAddress(e.target.value)}
-            placeholder="VD: Khu Công nghệ cao, TP. Thủ Đức, TP.HCM"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Địa điểm làm việc</label>
+            <input
+              type="text"
+              value={formData.work_address}
+              onChange={(e) => setFormData({ ...formData, work_address: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Thời gian làm việc</label>
+            <input
+              type="text"
+              value={formData.working_hours ?? ''}
+              onChange={(e) => setFormData({ ...formData, working_hours: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
         </div>
 
-        <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-600">Giờ làm việc</label>
-          <input
-            type="text"
-            value={workingHours}
-            onChange={(e) => setWorkingHours(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Mô tả công việc</label>
+            <textarea
+              rows={3}
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Yêu cầu ứng viên</label>
+            <textarea
+              rows={3}
+              value={formData.requirement ?? ''}
+              onChange={(e) => setFormData({ ...formData, requirement: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
         </div>
 
-        <div className="md:col-span-2">
-          <label className="mb-1 block text-xs font-semibold text-slate-600">Mô tả công việc *</label>
-          <textarea
-            rows={3}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          <div>
+            {editingJobId && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void handleDeleteCurrent()}
+                className="rounded-lg border border-red-600 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+              >
+                Xóa tin này (sp_DeleteJobPosting)
+              </button>
+            )}
+          </div>
 
-        <div className="md:col-span-2">
-          <label className="mb-1 block text-xs font-semibold text-slate-600">Yêu cầu ứng viên</label>
-          <textarea
-            rows={2}
-            value={requirement}
-            onChange={(e) => setRequirement(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 pt-2 md:col-span-2">
-          <button
-            type="submit"
-            disabled={submitting}
-            className="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
-          >
-            {editingJobId ? 'Lưu thay đổi' : 'Đăng tin'}
-          </button>
-
-          {editingJobId && (
+          <div className="flex gap-2">
+            {editingJobId && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClearEditing();
+                  setFormData(initialFormState);
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Hủy chế độ sửa
+              </button>
+            )}
             <button
-              type="button"
-              disabled={submitting}
-              onClick={handleDeleteCurrent}
-              className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              type="submit"
+              disabled={loading}
+              className="rounded-lg bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
             >
-              Xóa tin này
+              {loading
+                ? 'Đang xử lý...'
+                : editingJobId
+                  ? 'Lưu thay đổi (sp_UpdateJobPosting)'
+                  : 'Đăng tin mới (sp_InsertJobPosting)'}
             </button>
-          )}
+          </div>
         </div>
       </form>
     </div>
