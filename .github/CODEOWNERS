@@ -1,0 +1,15 @@
+# Bảo vệ các tệp nền tảng dùng chung — mọi PR đụng sql_base, CI, Codespaces cần review
+/database/sql_base/                                           @ngotuan06 @Flive102
+/.devcontainer/                                               @ngotuan06 @Flive102
+/.github/                                                     @ngotuan06 @Flive102
+/CONTRIBUTING.md                                              @ngotuan06 @Flive102
+
+# Phân quyền sở hữu module rõ ràng theo từng thành viên Nhóm 2 (CC03)
+/database/sql_members/m2_nam_2452788_triggers_2_2_1.sql       @dwaoje2 @Flive102
+/database/sql_members/m3_nhat_2412466_*                       @Flive102 @ngotuan06
+/database/sql_members/m4_minh_2452764_fn_2_4_2.sql            @Nim2946 @Flive102
+/database/sql_members/m5_tuan_2453366_derived_2_2_2.sql       @ngotuan06 @Flive102
+/backend/                                                     @Flive102 @ngotuan06
+/frontend/src/components/Screen31_JobForm/                    @ngotuan06 @Flive102
+/frontend/src/components/Screen32_JobList/                    @Nim2946 @Flive102
+/frontend/src/components/Screen33_AnalyticsAndFunctions/      @Nim2946 @Flive102

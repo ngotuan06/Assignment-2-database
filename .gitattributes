@@ -1,0 +1,25 @@
+# Normalize line endings across Windows, macOS, and Linux Codespaces
+* text=auto eol=lf
+
+# Force LF on shell scripts, Git hooks, SQL, Python, and Frontend code
+*.sh text eol=lf
+.githooks/* text eol=lf
+Makefile text eol=lf
+*.sql text eol=lf
+*.py text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf
+
+# Keep CRLF only for Windows PowerShell scripts
+*.ps1 text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.docx binary

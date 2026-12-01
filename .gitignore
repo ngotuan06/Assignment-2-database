@@ -1,0 +1,27 @@
+# Secrets & Local Environment (NEVER COMMIT)
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+.coverage
+htmlcov/
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+
+# OS / Editor / Temp / Archives
+.DS_Store
+Thumbs.db
+~$*
+*.zip
+*.log

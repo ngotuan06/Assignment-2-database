@@ -1,0 +1,90 @@
+name: CI Gatekeeper (MySQL 8.0 + FastAPI + React)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-sql-and-backend:
+    name: Verify 20-Table MySQL 8.0 & FastAPI Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root1234
+          MYSQL_DATABASE: recruitment_db
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot1234 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=25
+          --character-set-server=utf8mb4
+          --collation-server=utf8mb4_unicode_ci
+          --log-bin-trust-function-creators=1
+
+    env:
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: "3306"
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root1234
+      MYSQL_DATABASE: recruitment_db
+      JWT_SECRET_KEY: ci-test-secret-key-at-least-32-chars-nhom2
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Base Schema (20 Tables) + Seed + All 5 Member SQL Modules
+        run: |
+          chmod +x scripts/run_member_sql.sh
+          bash scripts/run_member_sql.sh all
+
+      - name: Run FastAPI Backend Integration Tests against live MySQL 8.0
+        run: pytest -q backend/tests
+
+  verify-frontend-build:
+    name: Verify React + TypeScript Frontend Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 20 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies & build Frontend (Screens 3.1 - 3.3)
+        working-directory: frontend
+        run: |
+          npm install
+          npm run build

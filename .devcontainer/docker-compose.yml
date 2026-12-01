@@ -1,0 +1,42 @@
+services:
+  workspace:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - ..:/workspaces/Assignment-2-database:cached
+    command: sleep infinity
+    environment:
+      MYSQL_HOST: db
+      MYSQL_PORT: "3306"
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root1234
+      MYSQL_DATABASE: recruitment_db
+      JWT_SECRET_KEY: nhom2-cc03-co2013-dev-secret-key-change-in-prod-2026
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --log-bin-trust-function-creators=1
+    environment:
+      MYSQL_ROOT_PASSWORD: root1234
+      MYSQL_DATABASE: recruitment_db
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot1234", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 25
+      start_period: 15s
+
+volumes:
+  mysql_data:
