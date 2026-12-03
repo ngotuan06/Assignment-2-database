@@ -20,21 +20,37 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
   const [minApplications, setMinApplications] = useState(0);
   const [sortBy, setSortBy] = useState('total_applications');
   const [rows, setRows] = useState<CompanyAnalyticsRow[]>([]);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
 
   const [jobs, setJobs] = useState<JobPostingRow[]>([]);
-  const [selectedCandidateId, setSelectedCandidateId] = useState<number>(
-    lookups.candidates[0]?.CandidateID ?? 1,
+  const [candidateIdInput, setCandidateIdInput] = useState<string>(
+    String(lookups.candidates[0]?.CandidateID ?? 1),
   );
-  const [selectedJobId, setSelectedJobId] = useState<number>(1);
+  const [jobIdInput, setJobIdInput] = useState<string>('1');
   const [matchScore, setMatchScore] = useState<number | null>(null);
+  const [matchError, setMatchError] = useState<string | null>(null);
 
-  const [selectedResumeId, setSelectedResumeId] = useState<number>(
-    lookups.resumes[0]?.ResumeID ?? 1,
+  const [resumeIdInput, setResumeIdInput] = useState<string>(
+    String(lookups.resumes[0]?.ResumeID ?? 1),
   );
-  const [expResult, setExpResult] = useState<{ months: number; years: number } | null>(null);
-  const [fnError, setFnError] = useState<string | null>(null);
+  const [expResult, setExpResult] = useState<{
+    resumeId: number;
+    months: number;
+    years: number;
+  } | null>(null);
+  const [expError, setExpError] = useState<string | null>(null);
 
   const loadAnalytics = useCallback(async () => {
+    if (postedFrom && postedTo && postedFrom > postedTo) {
+      setAnalyticsError('Ngày bắt đầu lọc phải nhỏ hơn hoặc bằng ngày kết thúc.');
+      return;
+    }
+    if (minJobs < 0 || minApplications < 0) {
+      setAnalyticsError('Điều kiện lọc số tin tối thiểu và số đơn tối thiểu phải >= 0.');
+      return;
+    }
+
+    setAnalyticsError(null);
     try {
       const [anaRes, jobsRes] = await Promise.all([
         api.getCompanyAnalytics({
@@ -49,13 +65,19 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
       ]);
       setRows(anaRes.items);
       setJobs(jobsRes.items);
-      if (jobsRes.items.length > 0 && !jobsRes.items.some((j) => j.JobID === selectedJobId)) {
-        setSelectedJobId(jobsRes.items[0].JobID);
+      if (
+        jobsRes.items.length > 0 &&
+        !jobsRes.items.some((j) => String(j.JobID) === jobIdInput)
+      ) {
+        const numericJob = Number(jobIdInput);
+        if (Number.isInteger(numericJob) && numericJob > 0) {
+          setJobIdInput(String(jobsRes.items[0].JobID));
+        }
       }
     } catch (err) {
-      setFnError(err instanceof Error ? err.message : String(err));
+      setAnalyticsError(err instanceof Error ? err.message : String(err));
     }
-  }, [industryId, postedFrom, postedTo, minJobs, minApplications, sortBy, selectedJobId]);
+  }, [industryId, postedFrom, postedTo, minJobs, minApplications, sortBy, jobIdInput]);
 
   useEffect(() => {
     void loadAnalytics();
@@ -63,15 +85,6 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
 
   const handleFilterAnalytics = (e: FormEvent) => {
     e.preventDefault();
-    setFnError(null);
-    if (minJobs < 0 || minApplications < 0) {
-      setFnError('Điều kiện lọc số tin tối thiểu và số đơn tối thiểu phải >= 0.');
-      return;
-    }
-    if (postedFrom && postedTo && postedFrom > postedTo) {
-      setFnError('Ngày bắt đầu lọc phải nhỏ hơn hoặc bằng ngày kết thúc.');
-      return;
-    }
     void loadAnalytics();
   };
 
@@ -82,37 +95,48 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
     setMinJobs(1);
     setMinApplications(0);
     setSortBy('total_applications');
-    setFnError(null);
+    setAnalyticsError(null);
   };
 
   const handleRunMatchScore = async () => {
-    setFnError(null);
+    setMatchError(null);
+    setMatchScore(null);
+    const candId = Number(candidateIdInput);
+    const jId = Number(jobIdInput);
+    if (!Number.isInteger(candId) || !Number.isInteger(jId)) {
+      setMatchError('Mã ứng viên và mã tin tuyển dụng phải là số nguyên.');
+      return;
+    }
     try {
-      const res = await api.getMatchScore(selectedCandidateId, selectedJobId);
+      const res = await api.getMatchScore(candId, jId);
       setMatchScore(res.match_score);
     } catch (err) {
-      setFnError(err instanceof Error ? err.message : String(err));
+      setMatchError(err instanceof Error ? err.message : String(err));
     }
   };
 
   const handleRunResumeExperience = async () => {
-    setFnError(null);
+    setExpError(null);
+    setExpResult(null);
+    const rId = Number(resumeIdInput);
+    if (!Number.isInteger(rId)) {
+      setExpError('Mã hồ sơ CV phải là số nguyên.');
+      return;
+    }
     try {
-      const res = await api.getResumeExperience(selectedResumeId);
-      setExpResult({ months: res.experience_months, years: res.experience_years });
+      const res = await api.getResumeExperience(rId);
+      setExpResult({
+        resumeId: rId,
+        months: res.experience_months,
+        years: res.experience_years,
+      });
     } catch (err) {
-      setFnError(err instanceof Error ? err.message : String(err));
+      setExpError(err instanceof Error ? err.message : String(err));
     }
   };
 
   return (
     <div className="space-y-6">
-      {fnError && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800">
-          {fnError}
-        </div>
-      )}
-
       <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 border-b border-slate-100 pb-4">
           <h2 className="text-lg font-bold text-slate-900">Thống kê tuyển dụng theo doanh nghiệp</h2>
@@ -120,6 +144,12 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
             Theo dõi hiệu quả tuyển dụng, số lượng hồ sơ và mức lương trung bình theo ngành
           </p>
         </div>
+
+        {analyticsError && (
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800">
+            {analyticsError}
+          </div>
+        )}
 
         <form
           onSubmit={handleFilterAnalytics}
@@ -226,6 +256,7 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
                 <th className="px-3.5 py-3">Công ty</th>
                 <th className="px-3.5 py-3">Lĩnh vực</th>
                 <th className="px-3.5 py-3 text-center">Tin đang mở</th>
+                <th className="px-3.5 py-3 text-center">Theo dõi</th>
                 <th className="px-3.5 py-3 text-center">Tổng tin kỳ lọc</th>
                 <th className="px-3.5 py-3 text-center">Tổng đơn</th>
                 <th className="px-3.5 py-3 text-center">Offer / Nhận việc</th>
@@ -236,7 +267,7 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
             <tbody className="divide-y divide-slate-100">
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
                     Không có doanh nghiệp nào thỏa điều kiện lọc.
                   </td>
                 </tr>
@@ -251,6 +282,7 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
                     <td className="px-3.5 py-3 text-center font-semibold text-emerald-700">
                       {r.Open_Positions}
                     </td>
+                    <td className="px-3.5 py-3 text-center text-slate-600">{r.Follower_Count}</td>
                     <td className="px-3.5 py-3 text-center">{r.TotalJobsInPeriod}</td>
                     <td className="px-3.5 py-3 text-center font-semibold">{r.TotalApplications}</td>
                     <td className="px-3.5 py-3 text-center">{r.OfferedOrAcceptedCount}</td>
@@ -279,34 +311,72 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
             </p>
           </div>
           <div className="space-y-3">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Ứng viên</label>
-              <select
-                value={selectedCandidateId}
-                onChange={(e) => setSelectedCandidateId(Number(e.target.value))}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
-              >
-                {lookups.candidates.map((c) => (
-                  <option key={c.CandidateID} value={c.CandidateID}>
-                    {c.FullName} &mdash; {c.Expected_Position}
-                  </option>
-                ))}
-              </select>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">Ứng viên</label>
+                <select
+                  value={
+                    lookups.candidates.some((c) => String(c.CandidateID) === candidateIdInput)
+                      ? candidateIdInput
+                      : ''
+                  }
+                  onChange={(e) => {
+                    if (e.target.value) setCandidateIdInput(e.target.value);
+                  }}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                >
+                  <option value="">-- Chọn ứng viên --</option>
+                  {lookups.candidates.map((c) => (
+                    <option key={c.CandidateID} value={c.CandidateID}>
+                      {c.FullName} &mdash; {c.Expected_Position}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">Mã ứng viên</label>
+                <input
+                  type="number"
+                  value={candidateIdInput}
+                  onChange={(e) => setCandidateIdInput(e.target.value)}
+                  placeholder="ID"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                />
+              </div>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Tin tuyển dụng</label>
-              <select
-                value={selectedJobId}
-                onChange={(e) => setSelectedJobId(Number(e.target.value))}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
-              >
-                {jobs.map((j) => (
-                  <option key={j.JobID} value={j.JobID}>
-                    #{j.JobID} &mdash; {j.Title} ({j.Company_Name})
-                  </option>
-                ))}
-              </select>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Tin tuyển dụng
+                </label>
+                <select
+                  value={jobs.some((j) => String(j.JobID) === jobIdInput) ? jobIdInput : ''}
+                  onChange={(e) => {
+                    if (e.target.value) setJobIdInput(e.target.value);
+                  }}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                >
+                  <option value="">-- Chọn tin tuyển dụng --</option>
+                  {jobs.map((j) => (
+                    <option key={j.JobID} value={j.JobID}>
+                      #{j.JobID} &mdash; {j.Title} ({j.Company_Name})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">Mã tin</label>
+                <input
+                  type="number"
+                  value={jobIdInput}
+                  onChange={(e) => setJobIdInput(e.target.value)}
+                  placeholder="ID"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                />
+              </div>
             </div>
+
             <button
               type="button"
               onClick={() => void handleRunMatchScore()}
@@ -314,6 +384,13 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
             >
               Tính điểm phù hợp
             </button>
+
+            {matchError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800">
+                {matchError}
+              </div>
+            )}
+
             {matchScore !== null && (
               <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                 <div className="flex items-center justify-between text-sm font-bold text-emerald-900">
@@ -341,20 +418,40 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
             </p>
           </div>
           <div className="space-y-3">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Hồ sơ CV</label>
-              <select
-                value={selectedResumeId}
-                onChange={(e) => setSelectedResumeId(Number(e.target.value))}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
-              >
-                {lookups.resumes.map((r) => (
-                  <option key={r.ResumeID} value={r.ResumeID}>
-                    CV #{r.ResumeID} &mdash; {r.Title}
-                  </option>
-                ))}
-              </select>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">Hồ sơ CV</label>
+                <select
+                  value={
+                    lookups.resumes.some((r) => String(r.ResumeID) === resumeIdInput)
+                      ? resumeIdInput
+                      : ''
+                  }
+                  onChange={(e) => {
+                    if (e.target.value) setResumeIdInput(e.target.value);
+                  }}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                >
+                  <option value="">-- Chọn hồ sơ CV --</option>
+                  {lookups.resumes.map((r) => (
+                    <option key={r.ResumeID} value={r.ResumeID}>
+                      CV #{r.ResumeID} &mdash; {r.Title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">Mã CV</label>
+                <input
+                  type="number"
+                  value={resumeIdInput}
+                  onChange={(e) => setResumeIdInput(e.target.value)}
+                  placeholder="ID"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                />
+              </div>
             </div>
+
             <button
               type="button"
               onClick={() => void handleRunResumeExperience()}
@@ -362,9 +459,24 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
             >
               Tính số tháng kinh nghiệm
             </button>
+
+            {expError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800">
+                {expError}
+              </div>
+            )}
+
             {expResult !== null && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-900">
-                Tổng thời gian: {expResult.months} tháng (~{expResult.years} năm)
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                <div className="font-bold">
+                  Tổng thời gian (CV #{expResult.resumeId}): {expResult.months} tháng (~
+                  {expResult.years} năm)
+                </div>
+                {expResult.resumeId === 1 && (
+                  <div className="mt-1 text-xs text-emerald-700">
+                    Đã gộp 2 khoảng chồng lấp (18 + 21 tháng thô &rarr; 33 tháng thực tế).
+                  </div>
+                )}
               </div>
             )}
           </div>

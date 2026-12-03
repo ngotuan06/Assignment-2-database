@@ -40,9 +40,18 @@ export function Screen32JobList({
 
   const [jobs, setJobs] = useState<JobPostingRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
   const fetchJobs = useCallback(async () => {
+    if (minSalary !== '' && minSalary < 0) {
+      setFeedback({
+        type: 'error',
+        text: 'Mức lương tối thiểu tìm kiếm không được nhỏ hơn 0.',
+      });
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await api.searchJobs({
@@ -73,10 +82,7 @@ export function Screen32JobList({
   const handleSearch = (e: FormEvent) => {
     e.preventDefault();
     setFeedback(null);
-    if (minSalary !== '' && minSalary < 0) {
-      setFeedback({ type: 'error', text: 'Mức lương tối thiểu tìm kiếm không được nhỏ hơn 0.' });
-      return;
-    }
+    setConfirmDeleteId(null);
     void fetchJobs();
   };
 
@@ -90,11 +96,12 @@ export function Screen32JobList({
     setStatus('ALL');
     setSortBy('newest');
     setFeedback(null);
+    setConfirmDeleteId(null);
   };
 
   const handleDeleteRow = async (job: JobPostingRow) => {
-    if (!window.confirm(`Xác nhận xóa tin #${job.JobID} ("${job.Title}")?`)) return;
     setFeedback(null);
+    setConfirmDeleteId(null);
     try {
       await api.deleteJob(job.JobID, actingEmployerId);
       setFeedback({
@@ -115,7 +122,8 @@ export function Screen32JobList({
     if (job.IsNegotiable === 1 && !job.SalaryMax) return 'Thỏa thuận';
     const minM = job.SalaryMin ? (job.SalaryMin / 1_000_000).toFixed(0) : '0';
     const maxM = job.SalaryMax ? (job.SalaryMax / 1_000_000).toFixed(0) : '?';
-    return `${minM} - ${maxM} triệu`;
+    const base = `${minM} - ${maxM} triệu`;
+    return job.IsNegotiable === 1 ? `${base} (Thỏa thuận)` : base;
   };
 
   const activeJobsCount = jobs.filter((j) => j.Status === 'Active').length;
@@ -147,7 +155,9 @@ export function Screen32JobList({
           <div className="flex flex-wrap items-center gap-3">
             <div>
               <h2 className="text-lg font-bold text-slate-900">Danh sách tin tuyển dụng</h2>
-              <p className="text-xs text-slate-500">Tìm kiếm, lọc đa tiêu chí và quản lý tin đăng trực tiếp</p>
+              <p className="text-xs text-slate-500">
+                Tìm kiếm, lọc đa tiêu chí và quản lý tin đăng trực tiếp
+              </p>
             </div>
             <button
               type="button"
@@ -227,6 +237,7 @@ export function Screen32JobList({
               <label className="text-xs font-semibold text-slate-600">Lương tối thiểu (VND)</label>
               <input
                 type="number"
+                min={0}
                 value={minSalary}
                 onChange={(e) => setMinSalary(e.target.value === '' ? '' : Number(e.target.value))}
                 placeholder="Ví dụ: 15000000"
@@ -261,8 +272,8 @@ export function Screen32JobList({
                 <option value="">Mọi loại hình</option>
                 <option value="Full-time">Full-time</option>
                 <option value="Part-time">Part-time</option>
-                <option value="Internship">Internship</option>
                 <option value="Contract">Contract</option>
+                <option value="Internship">Internship</option>
                 <option value="Freelance">Freelance</option>
               </select>
             </div>
@@ -324,7 +335,7 @@ export function Screen32JobList({
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
                 <th className="px-3.5 py-3">Mã</th>
                 <th className="px-3.5 py-3">Vị trí, Công ty &amp; Kỹ năng</th>
-                <th className="px-3.5 py-3">Cấp bậc</th>
+                <th className="px-3.5 py-3">Cấp bậc &amp; Loại hình</th>
                 <th className="px-3.5 py-3">Mức lương</th>
                 <th className="px-3.5 py-3">Trạng thái</th>
                 <th className="px-3.5 py-3 text-center">Ứng viên</th>
@@ -346,14 +357,15 @@ export function Screen32JobList({
                 </tr>
               ) : (
                 jobs.map((job) => (
-                  <tr key={job.JobID} className="transition hover:bg-slate-50/80">
+                  <tr key={job.JobID} className="align-top transition hover:bg-slate-50/80">
                     <td className="px-3.5 py-3.5 font-mono text-xs font-semibold text-slate-500">
                       #{job.JobID}
                     </td>
                     <td className="px-3.5 py-3.5">
                       <div className="font-semibold text-slate-900">{job.Title}</div>
                       <div className="mt-0.5 text-xs text-slate-600">
-                        <span className="font-medium text-slate-700">{job.Company_Name}</span> &bull;{' '}
+                        <span className="font-medium text-slate-700">{job.Company_Name}</span>{' '}
+                        <span className="text-slate-400">({job.CompanyVerifiedStatus})</span> &bull;{' '}
                         {job.Work_Address}
                       </div>
                       {(job.Categories || job.RequiredSkills) && (
@@ -363,6 +375,10 @@ export function Screen32JobList({
                           {job.RequiredSkills ? `Kỹ năng: ${job.RequiredSkills}` : ''}
                         </div>
                       )}
+                      <div className="mt-0.5 text-[11px] text-slate-400">
+                        Ngày đăng: {new Date(job.Posted_Date).toLocaleDateString('vi-VN')}
+                        {job.WorkingHours ? ` • ${job.WorkingHours}` : ''}
+                      </div>
                     </td>
                     <td className="px-3.5 py-3.5 text-xs">
                       <span className="font-semibold text-slate-800">{job.JobLevel}</span>
@@ -384,22 +400,41 @@ export function Screen32JobList({
                       {job.Applicant_Count}
                     </td>
                     <td className="px-3.5 py-3.5 text-right">
-                      <div className="inline-flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onSelectEditJob(job.JobID)}
-                          className="rounded-lg border border-emerald-600 px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
-                        >
-                          Sửa
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteRow(job)}
-                          className="rounded-lg border border-rose-600 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
-                        >
-                          Xóa
-                        </button>
-                      </div>
+                      {confirmDeleteId === job.JobID ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteRow(job)}
+                            className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700"
+                          >
+                            Xác nhận xóa
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                          >
+                            Hủy
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onSelectEditJob(job.JobID)}
+                            className="rounded-lg border border-emerald-600 px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                          >
+                            Sửa
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(job.JobID)}
+                            className="rounded-lg border border-rose-600 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                          >
+                            Xóa
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))
