@@ -1,5 +1,6 @@
 -- Mục 2.4.2: Hàm tính tổng số tháng kinh nghiệm thực tế của CV (có gộp khoảng trùng)
 -- Phụ trách: Phạm Nguyễn Nhật Minh (2452764)
+-- Chạy kiểm tra: bash scripts/run_member_sql.sh m4_minh
 
 USE recruitment_db;
 

@@ -1,18 +1,12 @@
--- ============================================================================
--- MODULE ĐỘC LẬP 1 — NGUYỄN ĐÌNH PHÚC (MSSV: 2452999)
--- MỤC 2.3: 2 STORED PROCEDURES TRUY VẤN DỮ LIỆU (CHỈ CHỨA CÂU LỆNH SELECT)
--- Database: recruitment_db (20 bảng chuẩn theo Final.drawio — sql_base/01_schema_chot.sql)
--- Lệnh tự kiểm thử độc lập (chạy trong thư mục chot_nhom2):
---   powershell -ExecutionPolicy Bypass -File .\run_member_sql.ps1 -Member m1_phuc
--- ============================================================================
+-- Mục 2.3: 2 Stored Procedures truy vấn dữ liệu (chỉ chứa câu lệnh SELECT)
+-- Phụ trách: Nguyễn Đình Phúc (2452999)
+-- Chạy kiểm tra: bash scripts/run_member_sql.sh m1_phuc
 
 USE recruitment_db;
 
 DELIMITER $$
 
--- ============================================================================
 -- 2.3.1 sp_SearchJobPostings
--- ============================================================================
 DROP PROCEDURE IF EXISTS sp_SearchJobPostings$$
 CREATE PROCEDURE sp_SearchJobPostings(
     IN p_Keyword        VARCHAR(150),
@@ -131,9 +125,7 @@ BEGIN
         jp.JobID DESC;
 END$$
 
--- ============================================================================
 -- 2.3.2 sp_GetCompanyRecruitmentAnalytics
--- ============================================================================
 DROP PROCEDURE IF EXISTS sp_GetCompanyRecruitmentAnalytics$$
 CREATE PROCEDURE sp_GetCompanyRecruitmentAnalytics(
     IN p_IndustryID      INT,
@@ -205,9 +197,7 @@ END$$
 
 DELIMITER ;
 
--- ============================================================================
--- CÂU LỆNH CALL DEMO KHI THUYẾT TRÌNH MỤC 2.3
--- ============================================================================
+-- Câu lệnh CALL minh họa Mục 2.3
 -- Demo 2.3.1: Tìm tin tuyển dụng có từ khóa 'Python', trạng thái 'Active', mới nhất
 CALL sp_SearchJobPostings('Python', NULL, NULL, NULL, NULL, NULL, 'Active', 'newest');
 

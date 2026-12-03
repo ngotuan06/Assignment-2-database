@@ -1,9 +1,6 @@
--- MODULE ĐỘC LẬP 3 (HOÀN CHỈNH 100%) — HUỲNH MINH NHẬT (MSSV: 2412466)
--- MỤC 2.1: 3 STORED PROCEDURES CRUD TRÊN BẢNG TRỌNG TÂM `JOB_POSTING`
--- MỤC 2.4.1: STORED FUNCTION DÙNG CURSOR `fn_CalculateCandidateJobMatchScore`
--- Database: recruitment_db (20 bảng chuẩn theo Final.drawio — database/sql_base/01_schema_chot.sql)
--- Lệnh tự kiểm thử độc lập (chạy trong Codespace hoặc máy cá nhân):
---   bash scripts/run_member_sql.sh m3_nhat
+-- Mục 2.1 (3 Stored Procedures CRUD trên JOB_POSTING) & Mục 2.4.1 (Hàm Cursor chấm điểm phù hợp)
+-- Phụ trách: Huỳnh Minh Nhật (2412466)
+-- Chạy kiểm tra: bash scripts/run_member_sql.sh m3_nhat
 
 USE recruitment_db;
 

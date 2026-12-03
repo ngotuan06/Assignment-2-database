@@ -1,5 +1,5 @@
 -- ASSIGNMENT 2 - DATABASE SYSTEMS (CO2013 - HCMUT) - CLASS CC03 - GROUP 2
--- FILE: sql_base/03_verify_schema_and_seed.sql
+-- FILE: database/sql_base/03_verify_schema_and_seed.sql
 -- KIỂM CHỨNG TỰ ĐỘNG MỤC 1.1 (ĐÚNG 20 BẢNG THEO Final.drawio) & MỤC 1.2 (>= 5 DÒNG/BẢNG)
 
 USE recruitment_db;
@@ -108,9 +108,40 @@ BEGIN
         -- 3d. CHECK CK_REV_Rating chặn Rating ngoài 1..5
         SET v_caught = 0;
         INSERT INTO COMPANY_REVIEW (CandidateID, CompanyID, Title, Comment, Rating)
-        VALUES (6, 2, 'Invalid Rating Test', 'Rating 6 must fail', 6);
+        VALUES (2, 1, 'Invalid Rating Test', 'Rating 6 must fail', 6);
         INSERT INTO _base_audit (CheckName, Details, Verdict)
         VALUES ('1.1 DDL CHECK CK_REV_Rating blocks Rating outside 1..5',
+                CONCAT('caught=', v_caught), IF(v_caught = 1, 'PASS', 'FAIL'));
+
+        -- 3e. Disjoint specialization chặn Candidate (UserID=1) đăng ký thêm vai trò EMPLOYER
+        SET v_caught = 0;
+        INSERT INTO EMPLOYER (UserID, CompanyID, Work_Position, Business_License_Status)
+        VALUES (1, 1, 'Test Disjoint Conflict', 'Pending');
+        INSERT INTO _base_audit (CheckName, Details, Verdict)
+        VALUES ('1.1 Semantic Disjoint blocks Candidate UserID=1 in EMPLOYER',
+                CONCAT('caught=', v_caught), IF(v_caught = 1, 'PASS', 'FAIL'));
+
+        -- 3f. DAG Acyclicity chặn tạo vòng lặp INDUSTRY (#4 -> #1 -> #4)
+        SET v_caught = 0;
+        UPDATE INDUSTRY SET ParentID = 4 WHERE IndustryID = 1;
+        INSERT INTO _base_audit (CheckName, Details, Verdict)
+        VALUES ('1.1 Semantic DAG blocks cyclic INDUSTRY ParentID',
+                CONCAT('caught=', v_caught), IF(v_caught = 1, 'PASS', 'FAIL'));
+
+        -- 3g. Verified Review Eligibility chặn ứng viên chưa từng ứng tuyển (#6 -> Company #2)
+        SET v_caught = 0;
+        INSERT INTO COMPANY_REVIEW (CandidateID, CompanyID, Title, Comment, Rating)
+        VALUES (6, 2, 'Unverified Review', 'Should fail eligibility trigger', 5);
+        INSERT INTO _base_audit (CheckName, Details, Verdict)
+        VALUES ('1.1 Semantic Review trigger blocks candidate who never applied',
+                CONCAT('caught=', v_caught), IF(v_caught = 1, 'PASS', 'FAIL'));
+
+        -- 3h. Interview Chronology chặn Schedule_Time <= Applied_Date
+        SET v_caught = 0;
+        INSERT INTO INTERVIEW_SCHEDULE (ApplicationID, Round_Number, Schedule_Time, Interview_Format)
+        VALUES (1, 3, '2026-03-01 08:00:00', 'Online');
+        INSERT INTO _base_audit (CheckName, Details, Verdict)
+        VALUES ('1.1 Semantic Interview trigger blocks Schedule_Time <= Applied_Date',
                 CONCAT('caught=', v_caught), IF(v_caught = 1, 'PASS', 'FAIL'));
     END;
 

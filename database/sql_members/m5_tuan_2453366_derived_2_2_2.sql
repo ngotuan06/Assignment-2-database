@@ -1,18 +1,14 @@
--- ============================================================================
--- MODULE ĐỘC LẬP 5 — THÂN NGÔ TUẤN (MSSV: 2453366)
--- MỤC 2.2.2: TRIGGER TÍNH TOÁN 1 CHUỖI THUỘC TÍNH DẪN XUẤT (DERIVED ATTRIBUTE B -> A)
--- Database: recruitment_db (20 bảng chuẩn theo Final.drawio — sql_base/01_schema_chot.sql)
--- Lệnh tự kiểm thử độc lập (chạy trong thư mục chot_nhom2):
---   powershell -ExecutionPolicy Bypass -File .\run_member_sql.ps1 -Member m5_tuan
--- ============================================================================
+-- Mục 2.2.2: Trigger tính toán chuỗi thuộc tính dẫn xuất (B -> A)
+-- Phụ trách: Thân Ngô Tuấn (2453366)
+-- Chạy kiểm tra: bash scripts/run_member_sql.sh m5_tuan
+-- Chuỗi phụ thuộc: COMPANY.Open_Positions (B) tính trước -> INDUSTRY.JobCount (A) tính từ B.
+-- Thao tác DML ảnh hưởng: INSERT/UPDATE/DELETE trên JOB_POSTING; INSERT/UPDATE MainIndustryID/DELETE trên COMPANY.
 
 USE recruitment_db;
 
 DELIMITER $$
 
--- ============================================================================
--- 1. CÁC PROCEDURE BỔ TRỢ ĐỂ TÍNH TOÁN THEO ĐÚNG THỨ TỰ (B TRƯỚC -> A SAU)
--- ============================================================================
+-- 1. Các Procedure bổ trợ tính theo thứ tự B trước -> A sau
 
 -- Hàm cập nhật B (COMPANY.Open_Positions) cho 1 Công ty
 DROP PROCEDURE IF EXISTS sp_update_company_open_positions$$
@@ -64,9 +60,7 @@ BEGIN
 END$$
 
 
--- ============================================================================
--- 2. CÁC TRIGGER TRÊN BẢNG JOB_POSTING VÀ COMPANY (Tiền tố trg_2_2_2_)
--- ============================================================================
+-- 2. Các Trigger trên JOB_POSTING và COMPANY (tiền tố trg_2_2_2_)
 
 -- Trigger 1: AFTER INSERT ON JOB_POSTING
 DROP TRIGGER IF EXISTS trg_2_2_2_job_after_insert$$
@@ -99,7 +93,16 @@ BEGIN
     CALL sp_recalculate_chain_by_company(OLD.CompanyID);
 END$$
 
--- Trigger 4: AFTER UPDATE ON COMPANY (Khi công ty đổi ngành nghề chính MainIndustryID)
+-- Trigger 4: BEFORE INSERT ON COMPANY (Đảm bảo Open_Positions ban đầu = 0)
+DROP TRIGGER IF EXISTS trg_2_2_2_company_before_insert$$
+CREATE TRIGGER trg_2_2_2_company_before_insert
+BEFORE INSERT ON COMPANY
+FOR EACH ROW
+BEGIN
+    SET NEW.Open_Positions = 0;
+END$$
+
+-- Trigger 5: AFTER UPDATE ON COMPANY (Khi công ty đổi ngành nghề chính MainIndustryID)
 DROP TRIGGER IF EXISTS trg_2_2_2_company_after_update$$
 CREATE TRIGGER trg_2_2_2_company_after_update
 AFTER UPDATE ON COMPANY
@@ -111,10 +114,17 @@ BEGIN
     END IF;
 END$$
 
+-- Trigger 6: AFTER DELETE ON COMPANY (Cập nhật lại JobCount của ngành khi xóa công ty)
+DROP TRIGGER IF EXISTS trg_2_2_2_company_after_delete$$
+CREATE TRIGGER trg_2_2_2_company_after_delete
+AFTER DELETE ON COMPANY
+FOR EACH ROW
+BEGIN
+    CALL sp_update_industry_job_count(OLD.MainIndustryID);
+END$$
 
--- ============================================================================
--- 3. KHU VỰC TEST AN TOÀN CỦA TUẤN (SỬ DỤNG DỮ LIỆU CỐ ĐỊNH CHUẨN SEED DATA)
--- ============================================================================
+
+-- 3. Kiểm thử tự động Mục 2.2.2 trên dữ liệu mẫu
 DROP PROCEDURE IF EXISTS sp_Test_m5_tuan$$
 CREATE PROCEDURE sp_Test_m5_tuan()
 BEGIN
@@ -127,6 +137,8 @@ BEGIN
     DECLARE v_a_before INT DEFAULT 0;
     DECLARE v_b_after INT DEFAULT 0;
     DECLARE v_a_after INT DEFAULT 0;
+    DECLARE v_ind2_before INT DEFAULT 0;
+    DECLARE v_ind2_after INT DEFAULT 0;
     DECLARE v_test_job_id INT DEFAULT NULL;
 
     -- BƯỚC 0: Đồng bộ lại số liệu chuẩn từ Seed Data
@@ -179,6 +191,22 @@ BEGIN
         DELETE FROM JOB_POSTING WHERE JobID = v_test_job_id;
     END IF;
 
+    -- 3. TEST UPDATE COMPANY.MainIndustryID (1 -> 2 -> 1)
+    SELECT JobCount INTO v_ind2_before FROM INDUSTRY WHERE IndustryID = 2;
+    UPDATE COMPANY SET MainIndustryID = 2 WHERE CompanyID = v_comp_id;
+    SELECT JobCount INTO v_a_after FROM INDUSTRY WHERE IndustryID = v_ind_id;
+    SELECT JobCount INTO v_ind2_after FROM INDUSTRY WHERE IndustryID = 2;
+
+    SELECT
+        'TEST UPDATE COMPANY MainIndustryID (1 -> 2)' AS Test_Case,
+        v_a_before - v_b_before AS Ind1_Expected,
+        v_a_after AS Ind1_After,
+        v_ind2_before + v_b_before AS Ind2_Expected,
+        v_ind2_after AS Ind2_After,
+        IF(v_a_after = v_a_before - v_b_before AND v_ind2_after = v_ind2_before + v_b_before, 'PASS', 'FAIL') AS Verdict;
+
+    UPDATE COMPANY SET MainIndustryID = v_ind_id WHERE CompanyID = v_comp_id;
+
     -- Lưu trạng thái sau khi Cleanup
     SELECT Open_Positions INTO v_b_after FROM COMPANY WHERE CompanyID = v_comp_id;
     SELECT JobCount INTO v_a_after FROM INDUSTRY WHERE IndustryID = v_ind_id;
@@ -201,3 +229,4 @@ END$$
 DELIMITER ;
 
 CALL sp_Test_m5_tuan();
+DROP PROCEDURE IF EXISTS sp_Test_m5_tuan;

@@ -1,8 +1,8 @@
 -- ASSIGNMENT 2 - DATABASE SYSTEMS (CO2013 - HCMUT) - CLASS CC03 - GROUP 2
 -- HỆ THỐNG TUYỂN DỤNG TRỰC TUYẾN (ONLINE RECRUITMENT PLATFORM)
 -- DBMS: MySQL 8.0+
--- FILE: sql_base/01_schema_chot.sql
--- ÁNH XẠ CHÍNH XÁC 1-1 TỪ SƠ ĐỒ EERD ĐÃ SỬA: Final.drawio (Tab 1: EERD Phan 4)
+-- FILE: database/sql_base/01_schema_chot.sql
+-- ÁNH XẠ CHÍNH XÁC 1-1 TỪ SƠ ĐỒ EERD ĐÃ SỬA: docs/Final.drawio (Tab 1: EERD Phan 4)
 -- QUY MÔ CHỐT: ĐÚNG 20 BẢNG (0 bảng thừa, 0 chức năng đã bỏ)
 
 DROP DATABASE IF EXISTS recruitment_db;
@@ -398,3 +398,255 @@ CREATE INDEX IDX_COMP_Industry_City     ON COMPANY (MainIndustryID, City);
 CREATE INDEX IDX_RES_Candidate          ON RESUME (CandidateID);
 CREATE INDEX IDX_APP_Job_Status         ON APPLICATION (JobID, Status);
 CREATE INDEX IDX_APP_Resume             ON APPLICATION (ResumeID);
+
+-- RÀNG BUỘC NGỮ NGHĨA MỤC 1.1 (ASSIGNMENT 1) KHÔNG THỂ ÉP TRONG CREATE TABLE
+DELIMITER $$
+
+-- 1. Chuyên biệt hóa rời nhau (Disjoint Specialization '= d': USER -> CANDIDATE / EMPLOYER)
+DROP TRIGGER IF EXISTS trg_1_1_candidate_disjoint_insert$$
+CREATE TRIGGER trg_1_1_candidate_disjoint_insert
+BEFORE INSERT ON CANDIDATE
+FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM EMPLOYER WHERE UserID = NEW.UserID) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[CONFLICT] User is already registered as an Employer (disjoint specialization).';
+    END IF;
+END$$
+
+DROP TRIGGER IF EXISTS trg_1_1_candidate_disjoint_update$$
+CREATE TRIGGER trg_1_1_candidate_disjoint_update
+BEFORE UPDATE ON CANDIDATE
+FOR EACH ROW
+BEGIN
+    IF NEW.UserID <> OLD.UserID AND EXISTS (SELECT 1 FROM EMPLOYER WHERE UserID = NEW.UserID) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[CONFLICT] User is already registered as an Employer (disjoint specialization).';
+    END IF;
+END$$
+
+DROP TRIGGER IF EXISTS trg_1_1_employer_disjoint_insert$$
+CREATE TRIGGER trg_1_1_employer_disjoint_insert
+BEFORE INSERT ON EMPLOYER
+FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM CANDIDATE WHERE UserID = NEW.UserID) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[CONFLICT] User is already registered as a Candidate (disjoint specialization).';
+    END IF;
+END$$
+
+DROP TRIGGER IF EXISTS trg_1_1_employer_disjoint_update$$
+CREATE TRIGGER trg_1_1_employer_disjoint_update
+BEFORE UPDATE ON EMPLOYER
+FOR EACH ROW
+BEGIN
+    IF NEW.UserID <> OLD.UserID AND EXISTS (SELECT 1 FROM CANDIDATE WHERE UserID = NEW.UserID) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[CONFLICT] User is already registered as a Candidate (disjoint specialization).';
+    END IF;
+END$$
+
+-- 2. Cây phân cấp INDUSTRY & JOB_CATEGORY không chứa chu trình (DAG Acyclicity)
+DROP TRIGGER IF EXISTS trg_1_1_industry_dag_before_insert$$
+CREATE TRIGGER trg_1_1_industry_dag_before_insert
+BEFORE INSERT ON INDUSTRY
+FOR EACH ROW
+BEGIN
+    DECLARE v_curr INT DEFAULT NEW.ParentID;
+    DECLARE v_hops INT DEFAULT 0;
+
+    IF NEW.IndustryID IS NOT NULL AND NEW.ParentID = NEW.IndustryID THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[VALIDATION] INDUSTRY hierarchy cannot reference itself or form a cycle.';
+    END IF;
+
+    WHILE v_curr IS NOT NULL AND v_hops < 50 DO
+        IF NEW.IndustryID IS NOT NULL AND v_curr = NEW.IndustryID THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = '[VALIDATION] INDUSTRY hierarchy cannot reference itself or form a cycle.';
+        END IF;
+        SELECT ParentID INTO v_curr FROM INDUSTRY WHERE IndustryID = v_curr;
+        SET v_hops = v_hops + 1;
+    END WHILE;
+END$$
+
+DROP TRIGGER IF EXISTS trg_1_1_industry_dag_before_update$$
+CREATE TRIGGER trg_1_1_industry_dag_before_update
+BEFORE UPDATE ON INDUSTRY
+FOR EACH ROW
+BEGIN
+    DECLARE v_curr INT DEFAULT NEW.ParentID;
+    DECLARE v_hops INT DEFAULT 0;
+
+    WHILE v_curr IS NOT NULL AND v_hops < 50 DO
+        IF v_curr = NEW.IndustryID THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = '[VALIDATION] INDUSTRY hierarchy cannot reference itself or form a cycle.';
+        END IF;
+        SELECT ParentID INTO v_curr FROM INDUSTRY WHERE IndustryID = v_curr;
+        SET v_hops = v_hops + 1;
+    END WHILE;
+END$$
+
+DROP TRIGGER IF EXISTS trg_1_1_category_dag_before_insert$$
+CREATE TRIGGER trg_1_1_category_dag_before_insert
+BEFORE INSERT ON JOB_CATEGORY
+FOR EACH ROW
+BEGIN
+    DECLARE v_curr INT DEFAULT NEW.ParentID;
+    DECLARE v_hops INT DEFAULT 0;
+
+    IF NEW.CategoryID IS NOT NULL AND NEW.ParentID = NEW.CategoryID THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[VALIDATION] JOB_CATEGORY hierarchy cannot reference itself or form a cycle.';
+    END IF;
+
+    WHILE v_curr IS NOT NULL AND v_hops < 50 DO
+        IF NEW.CategoryID IS NOT NULL AND v_curr = NEW.CategoryID THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = '[VALIDATION] JOB_CATEGORY hierarchy cannot reference itself or form a cycle.';
+        END IF;
+        SELECT ParentID INTO v_curr FROM JOB_CATEGORY WHERE CategoryID = v_curr;
+        SET v_hops = v_hops + 1;
+    END WHILE;
+END$$
+
+DROP TRIGGER IF EXISTS trg_1_1_category_dag_before_update$$
+CREATE TRIGGER trg_1_1_category_dag_before_update
+BEFORE UPDATE ON JOB_CATEGORY
+FOR EACH ROW
+BEGIN
+    DECLARE v_curr INT DEFAULT NEW.ParentID;
+    DECLARE v_hops INT DEFAULT 0;
+
+    WHILE v_curr IS NOT NULL AND v_hops < 50 DO
+        IF v_curr = NEW.CategoryID THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = '[VALIDATION] JOB_CATEGORY hierarchy cannot reference itself or form a cycle.';
+        END IF;
+        SELECT ParentID INTO v_curr FROM JOB_CATEGORY WHERE CategoryID = v_curr;
+        SET v_hops = v_hops + 1;
+    END WHILE;
+END$$
+
+-- 3. Ứng viên chỉ được đánh giá công ty khi đã từng ứng tuyển vào công ty đó (Verified Review Eligibility)
+DROP TRIGGER IF EXISTS trg_1_1_review_verified_before_insert$$
+CREATE TRIGGER trg_1_1_review_verified_before_insert
+BEFORE INSERT ON COMPANY_REVIEW
+FOR EACH ROW
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM APPLICATION a
+        INNER JOIN RESUME r ON a.ResumeID = r.ResumeID
+        INNER JOIN JOB_POSTING jp ON a.JobID = jp.JobID
+        WHERE r.CandidateID = NEW.CandidateID
+          AND jp.CompanyID = NEW.CompanyID
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[FORBIDDEN] Candidate must apply to this company before posting a review.';
+    END IF;
+END$$
+
+DROP TRIGGER IF EXISTS trg_1_1_review_verified_before_update$$
+CREATE TRIGGER trg_1_1_review_verified_before_update
+BEFORE UPDATE ON COMPANY_REVIEW
+FOR EACH ROW
+BEGIN
+    IF (NEW.CandidateID <> OLD.CandidateID OR NEW.CompanyID <> OLD.CompanyID)
+       AND NOT EXISTS (
+        SELECT 1
+        FROM APPLICATION a
+        INNER JOIN RESUME r ON a.ResumeID = r.ResumeID
+        INNER JOIN JOB_POSTING jp ON a.JobID = jp.JobID
+        WHERE r.CandidateID = NEW.CandidateID
+          AND jp.CompanyID = NEW.CompanyID
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[FORBIDDEN] Candidate must apply to this company before posting a review.';
+    END IF;
+END$$
+
+-- 4. Thứ tự thời gian lịch phỏng vấn: Schedule_Time > Applied_Date và tăng dần theo Round_Number
+DROP TRIGGER IF EXISTS trg_1_1_interview_chronology_before_insert$$
+CREATE TRIGGER trg_1_1_interview_chronology_before_insert
+BEFORE INSERT ON INTERVIEW_SCHEDULE
+FOR EACH ROW
+BEGIN
+    DECLARE v_applied_date DATETIME DEFAULT NULL;
+    DECLARE v_prev_time    DATETIME DEFAULT NULL;
+    DECLARE v_next_time    DATETIME DEFAULT NULL;
+
+    SELECT Applied_Date INTO v_applied_date
+    FROM APPLICATION
+    WHERE ApplicationID = NEW.ApplicationID;
+
+    IF v_applied_date IS NOT NULL AND NEW.Schedule_Time <= v_applied_date THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[VALIDATION] Interview Schedule_Time must be after Application Applied_Date.';
+    END IF;
+
+    SELECT MAX(Schedule_Time) INTO v_prev_time
+    FROM INTERVIEW_SCHEDULE
+    WHERE ApplicationID = NEW.ApplicationID
+      AND Round_Number < NEW.Round_Number;
+
+    IF v_prev_time IS NOT NULL AND NEW.Schedule_Time <= v_prev_time THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[VALIDATION] Interview Schedule_Time must be later than previous rounds.';
+    END IF;
+
+    SELECT MIN(Schedule_Time) INTO v_next_time
+    FROM INTERVIEW_SCHEDULE
+    WHERE ApplicationID = NEW.ApplicationID
+      AND Round_Number > NEW.Round_Number;
+
+    IF v_next_time IS NOT NULL AND NEW.Schedule_Time >= v_next_time THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[VALIDATION] Interview Schedule_Time must be earlier than subsequent rounds.';
+    END IF;
+END$$
+
+DROP TRIGGER IF EXISTS trg_1_1_interview_chronology_before_update$$
+CREATE TRIGGER trg_1_1_interview_chronology_before_update
+BEFORE UPDATE ON INTERVIEW_SCHEDULE
+FOR EACH ROW
+BEGIN
+    DECLARE v_applied_date DATETIME DEFAULT NULL;
+    DECLARE v_prev_time    DATETIME DEFAULT NULL;
+    DECLARE v_next_time    DATETIME DEFAULT NULL;
+
+    SELECT Applied_Date INTO v_applied_date
+    FROM APPLICATION
+    WHERE ApplicationID = NEW.ApplicationID;
+
+    IF v_applied_date IS NOT NULL AND NEW.Schedule_Time <= v_applied_date THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[VALIDATION] Interview Schedule_Time must be after Application Applied_Date.';
+    END IF;
+
+    SELECT MAX(Schedule_Time) INTO v_prev_time
+    FROM INTERVIEW_SCHEDULE
+    WHERE ApplicationID = NEW.ApplicationID
+      AND Round_Number < NEW.Round_Number
+      AND NOT (ApplicationID = OLD.ApplicationID AND Round_Number = OLD.Round_Number);
+
+    IF v_prev_time IS NOT NULL AND NEW.Schedule_Time <= v_prev_time THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[VALIDATION] Interview Schedule_Time must be later than previous rounds.';
+    END IF;
+
+    SELECT MIN(Schedule_Time) INTO v_next_time
+    FROM INTERVIEW_SCHEDULE
+    WHERE ApplicationID = NEW.ApplicationID
+      AND Round_Number > NEW.Round_Number
+      AND NOT (ApplicationID = OLD.ApplicationID AND Round_Number = OLD.Round_Number);
+
+    IF v_next_time IS NOT NULL AND NEW.Schedule_Time >= v_next_time THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = '[VALIDATION] Interview Schedule_Time must be earlier than subsequent rounds.';
+    END IF;
+END$$
+
+DELIMITER ;

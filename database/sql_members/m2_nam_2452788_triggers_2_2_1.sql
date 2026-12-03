@@ -1,7 +1,9 @@
 -- Mục 2.2.1: Trigger kiểm tra ràng buộc nghiệp vụ trên APPLICATION
 -- Phụ trách: Nguyễn Hoài Nam (2452788)
+-- Chạy kiểm tra: bash scripts/run_member_sql.sh m2_nam
+-- Thao tác DML ảnh hưởng: INSERT và UPDATE trên APPLICATION (DELETE chỉ xóa đơn nên không vi phạm).
 -- Ràng buộc:
---   1. Chỉ được nộp đơn vào tin đang mở (JOB_POSTING.Status = 'Active').
+--   1. Chỉ được nộp đơn (hoặc chuyển sang/kích hoạt lại đơn) vào tin đang mở (JOB_POSTING.Status = 'Active').
 --   2. Một ứng viên không có 2 đơn đang hoạt động (Status <> 'Withdrawn') cho cùng 1 JobID
 --      (kể cả khi dùng CV khác), và khi UPDATE không đổi ResumeID sang CV của ứng viên khác.
 
@@ -63,7 +65,7 @@ BEGIN
     DECLARE v_new_candidate_id INT DEFAULT NULL;
     DECLARE v_duplicate_count INT DEFAULT 0;
 
-    IF NEW.Status <> 'Withdrawn' THEN
+    IF NEW.Status <> 'Withdrawn' AND (NEW.JobID <> OLD.JobID OR OLD.Status = 'Withdrawn') THEN
         SET v_job_status = (
             SELECT jp.Status
             FROM JOB_POSTING AS jp
@@ -113,9 +115,7 @@ BEGIN
     END IF;
 END$$
 
--- ============================================================================
--- KHU VỰC TEST AN TOÀN CỦA NAM (RULE 6: BỌC LỆNH LỖI TRONG CONTINUE HANDLER)
--- ============================================================================
+-- Kiểm thử tự động Mục 2.2.1
 DROP PROCEDURE IF EXISTS sp_Test_m2_nam$$
 CREATE PROCEDURE sp_Test_m2_nam()
 BEGIN
@@ -214,6 +214,19 @@ BEGIN
     IF v_caught = 1 THEN SET v_fail_count = v_fail_count + 1; END IF;
     ROLLBACK;
 
+    -- Test 9: Advance existing application status after job closes
+    START TRANSACTION;
+    SET v_caught = 0; SET v_err_msg = NULL;
+    UPDATE JOB_POSTING SET Status = 'Closed' WHERE JobID = 1;
+    IF v_caught = 0 THEN
+        UPDATE APPLICATION SET Status = 'Offered' WHERE ApplicationID = 1;
+    END IF;
+    SELECT '2.2.1 Allow advancing existing application after job closes' AS TestCase,
+           IF(v_caught = 0, 'PASS', 'FAIL') AS Verdict,
+           v_err_msg AS Message;
+    IF v_caught = 1 THEN SET v_fail_count = v_fail_count + 1; END IF;
+    ROLLBACK;
+
     SELECT '2.2.1 Overall result' AS TestCase,
            IF(v_fail_count = 0, 'PASS', 'FAIL') AS Verdict,
            CONCAT('Failed cases: ', v_fail_count) AS Message;
@@ -222,4 +235,5 @@ END$$
 DELIMITER ;
 
 CALL sp_Test_m2_nam();
+DROP PROCEDURE IF EXISTS sp_Test_m2_nam;
 

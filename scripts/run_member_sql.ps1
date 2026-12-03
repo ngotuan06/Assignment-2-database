@@ -9,6 +9,12 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoRoot = Split-Path -Parent $ScriptDir
 $EnvPath = Join-Path $RepoRoot ".env"
+if (-not (Test-Path $EnvPath)) {
+    $ParentEnvPath = Join-Path (Split-Path -Parent $RepoRoot) ".env"
+    if (Test-Path $ParentEnvPath) {
+        $EnvPath = $ParentEnvPath
+    }
+}
 
 $EnvMap = @{}
 if (Test-Path $EnvPath) {
@@ -26,7 +32,7 @@ $DbHost = if ($env:MYSQL_HOST) { $env:MYSQL_HOST } elseif ($EnvMap.ContainsKey("
 if ($DbHost -eq "db") { $DbHost = "127.0.0.1" }
 $DbPort = if ($env:MYSQL_PORT) { $env:MYSQL_PORT } elseif ($EnvMap.ContainsKey("MYSQL_PORT")) { $EnvMap["MYSQL_PORT"] } else { "3306" }
 $DbUser = if ($env:MYSQL_USER) { $env:MYSQL_USER } elseif ($EnvMap.ContainsKey("MYSQL_USER")) { $EnvMap["MYSQL_USER"] } else { "root" }
-$DbPass = if ($env:MYSQL_PASSWORD) { $env:MYSQL_PASSWORD } elseif ($EnvMap.ContainsKey("MYSQL_PASSWORD")) { $EnvMap["MYSQL_PASSWORD"] } else { "" }
+$DbPass = if ($env:MYSQL_PASSWORD) { $env:MYSQL_PASSWORD } elseif ($EnvMap.ContainsKey("MYSQL_PASSWORD")) { $EnvMap["MYSQL_PASSWORD"] } else { "root1234" }
 
 $CandidatePaths = @(
     "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe",

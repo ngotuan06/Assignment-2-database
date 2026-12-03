@@ -1,7 +1,6 @@
--- MODULE ĐỘC LẬP 3 — BỘ TEST ĐỘC LẬP CHO PHẦN CỦA HUỲNH MINH NHẬT (2412466)
--- Kiểm chứng Mục 2.1 (sp_Insert/Update/DeleteJobPosting) và Mục 2.4.1
--- (fn_CalculateCandidateJobMatchScore) trên CSDL 20 bảng chuẩn Final.drawio
--- mà KHÔNG cần đợi m1, m2, m4, m5!
+-- Kiểm thử tự động Mục 2.1 (sp_Insert/Update/DeleteJobPosting) và Mục 2.4.1 (fn_CalculateCandidateJobMatchScore)
+-- Phụ trách: Huỳnh Minh Nhật (2412466)
+-- Chạy kiểm tra: bash scripts/run_member_sql.sh m3_nhat
 
 USE recruitment_db;
 

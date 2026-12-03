@@ -1,5 +1,5 @@
 -- ASSIGNMENT 2 - DATABASE SYSTEMS (CO2013 - HCMUT) - CLASS CC03 - GROUP 2
--- FILE: sql_base/02_seed_chot.sql
+-- FILE: database/sql_base/02_seed_chot.sql
 -- MỤC 1.2: DỮ LIỆU MẪU CÓ NGHĨA (>= 5 DÒNG CHO TẤT CẢ 20 BẢNG TRONG recruitment_db)
 -- Mật khẩu mẫu chung của các tài khoản: Password@123 (Bcrypt hash chuẩn)
 
