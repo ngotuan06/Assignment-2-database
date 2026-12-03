@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+// Màn hình 3.1: Thêm / Sửa / Xóa tin tuyển dụng (Phụ trách: Thân Ngô Tuấn - 2453366)
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api } from '../../lib/api';
 import type {
   EmploymentType,
@@ -21,27 +22,31 @@ export function Screen31JobForm({
   onClearEditing,
   onSavedOrDeleted,
 }: Screen31Props) {
-  const [actingEmployerId, setActingEmployerId] = useState<number>(
-    lookups.employers[0]?.EmployerID ?? 7
+  const defaultEmployerId = lookups.employers[0]?.EmployerID ?? 7;
+  const defaultCompanyId = lookups.employers[0]?.CompanyID ?? lookups.companies[0]?.CompanyID ?? 1;
+  const defaultCategoryId = lookups.categories[0]?.CategoryID ?? 1;
+
+  const initialFormState: JobCreateInput = useMemo(
+    () => ({
+      company_id: defaultCompanyId,
+      employer_id: defaultEmployerId,
+      title: '',
+      job_level: 'Mid-level',
+      salary_min: 15000000,
+      salary_max: 25000000,
+      work_address: 'TP. Hồ Chí Minh',
+      is_negotiable: 0,
+      employment_type: 'Full-time',
+      working_hours: '8h/ngày (Thứ 2 - Thứ 6)',
+      status: 'Active',
+      description: '',
+      requirement: '',
+      category_id: defaultCategoryId,
+    }),
+    [defaultCompanyId, defaultEmployerId, defaultCategoryId],
   );
 
-  const initialFormState: JobCreateInput = {
-    company_id: lookups.companies[0]?.CompanyID ?? 1,
-    employer_id: actingEmployerId,
-    title: '',
-    job_level: 'Mid-level' as JobLevel,
-    salary_min: 15000000,
-    salary_max: 25000000,
-    work_address: 'TP. Hồ Chí Minh',
-    is_negotiable: 0,
-    employment_type: 'Full-time' as EmploymentType,
-    working_hours: '8h/ngày (Thứ 2 - Thứ 6)',
-    status: 'Active' as JobStatus,
-    description: '',
-    requirement: '',
-    category_id: lookups.categories[0]?.CategoryID ?? 1,
-  };
-
+  const [actingEmployerId, setActingEmployerId] = useState<number>(defaultEmployerId);
   const [formData, setFormData] = useState<JobCreateInput>(initialFormState);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
@@ -52,56 +57,96 @@ export function Screen31JobForm({
     setFormData((prev) => ({
       ...prev,
       employer_id: empId,
-      company_id: emp?.CompanyID ?? prev.company_id,
+      company_id: editingJobId ? prev.company_id : (emp?.CompanyID ?? prev.company_id),
     }));
   };
 
-  // Nạp chi tiết tin bằng api.getJobDetail
-  const loadEditingJob = useCallback(async (jobId: number) => {
-    setLoading(true);
-    setFeedback(null);
-    try {
-      const job = await api.getJobDetail(jobId);
-      setFormData({
-        company_id: job.CompanyID,
-        employer_id: job.EmployerID,
-        title: job.Title,
-        job_level: job.JobLevel as JobLevel,
-        salary_min: job.SalaryMin ?? 0,
-        salary_max: job.SalaryMax ?? 0,
-        work_address: job.Work_Address,
-        is_negotiable: job.IsNegotiable,
-        employment_type: job.EmploymentType as EmploymentType,
-        working_hours: job.WorkingHours ?? '',
-        status: job.Status as JobStatus,
-        description: job.Description ?? '',
-        requirement: job.Requirement ?? '',
-        category_id: job.primary_category_id ?? lookups.categories[0]?.CategoryID ?? 1,
-      });
-      setActingEmployerId(job.EmployerID);
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [lookups.categories]);
+  const loadEditingJob = useCallback(
+    async (jobId: number) => {
+      setLoading(true);
+      setFeedback(null);
+      try {
+        const job = await api.getJobDetail(jobId);
+        setFormData({
+          company_id: job.CompanyID,
+          employer_id: job.EmployerID,
+          title: job.Title,
+          job_level: job.JobLevel,
+          salary_min: job.SalaryMin,
+          salary_max: job.SalaryMax,
+          work_address: job.Work_Address,
+          is_negotiable: job.IsNegotiable,
+          employment_type: job.EmploymentType,
+          working_hours: job.WorkingHours ?? '',
+          status: job.Status,
+          description: job.Description ?? '',
+          requirement: job.Requirement ?? '',
+          category_id: job.primary_category_id ?? defaultCategoryId,
+        });
+        setActingEmployerId(job.EmployerID);
+      } catch (err) {
+        setFeedback({
+          type: 'error',
+          text: err instanceof Error ? err.message : String(err),
+        });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [defaultCategoryId],
+  );
 
   useEffect(() => {
     if (editingJobId) {
       void loadEditingJob(editingJobId);
     } else {
       setFormData(initialFormState);
+      setActingEmployerId(defaultEmployerId);
     }
-  }, [editingJobId, loadEditingJob]);
+  }, [editingJobId, loadEditingJob, initialFormState, defaultEmployerId]);
+
+  const validateClientInput = (): string | null => {
+    if (formData.title.trim().length < 3) {
+      return 'Tiêu đề vị trí tuyển dụng phải có ít nhất 3 ký tự.';
+    }
+    if (!formData.work_address.trim()) {
+      return 'Vui lòng nhập địa điểm làm việc.';
+    }
+    if (!formData.description.trim()) {
+      return 'Vui lòng nhập mô tả công việc.';
+    }
+    if (formData.is_negotiable === 0) {
+      if (
+        formData.salary_min === null ||
+        formData.salary_max === null ||
+        formData.salary_min <= 0 ||
+        formData.salary_min > formData.salary_max
+      ) {
+        return 'Khi không chọn lương thỏa thuận, cần nhập 0 < Lương tối thiểu <= Lương tối đa.';
+      }
+    } else if (
+      (formData.salary_min !== null && formData.salary_min < 0) ||
+      (formData.salary_max !== null && formData.salary_max < 0) ||
+      (formData.salary_min !== null &&
+        formData.salary_max !== null &&
+        formData.salary_min > formData.salary_max)
+    ) {
+      return 'Khoảng lương tham khảo phải thỏa 0 <= Lương tối thiểu <= Lương tối đa.';
+    }
+    return null;
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setFeedback(null);
-    setLoading(true);
 
+    const validationError = validateClientInput();
+    if (validationError) {
+      setFeedback({ type: 'error', text: validationError });
+      return;
+    }
+
+    setLoading(true);
     try {
       if (editingJobId) {
         await api.updateJob(editingJobId, {
@@ -113,21 +158,25 @@ export function Screen31JobForm({
           work_address: formData.work_address,
           is_negotiable: formData.is_negotiable,
           employment_type: formData.employment_type,
-          working_hours: formData.working_hours,
+          working_hours: formData.working_hours || null,
           status: formData.status,
           description: formData.description,
-          requirement: formData.requirement,
+          requirement: formData.requirement || null,
           category_id: formData.category_id,
         });
         setFeedback({
           type: 'success',
-          text: `[m5_tuan] Cập nhật thành công tin tuyển dụng #${editingJobId}! Chuỗi thuộc tính dẫn xuất B -> A (Open_Positions -> JobCount) đã tự động cập nhật.`,
+          text: `Đã cập nhật thành công tin tuyển dụng #${editingJobId}.`,
         });
       } else {
-        const res = await api.createJob(formData);
+        const res = await api.createJob({
+          ...formData,
+          working_hours: formData.working_hours || null,
+          requirement: formData.requirement || null,
+        });
         setFeedback({
           type: 'success',
-          text: `[m5_tuan] Đăng tin mới thành công! Mã tin: #${res.job_id}. Chuỗi trigger đã tự cập nhật.`,
+          text: `Đã đăng tin mới thành công (Mã tin #${res.job_id}).`,
         });
         setFormData(initialFormState);
       }
@@ -144,7 +193,7 @@ export function Screen31JobForm({
 
   const handleDeleteCurrent = async () => {
     if (!editingJobId) return;
-    if (!window.confirm(`[m5_tuan] Xác nhận xóa tin tuyển dụng #${editingJobId}?`)) return;
+    if (!window.confirm(`Xác nhận xóa tin tuyển dụng #${editingJobId}?`)) return;
 
     setFeedback(null);
     setLoading(true);
@@ -152,7 +201,7 @@ export function Screen31JobForm({
       await api.deleteJob(editingJobId, actingEmployerId);
       setFeedback({
         type: 'success',
-        text: `[m5_tuan] Đã xóa thành công tin tuyển dụng #${editingJobId}.`,
+        text: `Đã xóa thành công tin tuyển dụng #${editingJobId}.`,
       });
       onClearEditing();
       setFormData(initialFormState);
@@ -172,10 +221,10 @@ export function Screen31JobForm({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
           <h2 className="text-lg font-bold text-emerald-900">
-            {editingJobId ? `Chỉnh sửa tin tuyển dụng #${editingJobId}` : 'Màn hình 3.1: Quản lý Bài đăng (Thêm / Sửa / Xóa)'}
+            {editingJobId ? `Chỉnh sửa tin tuyển dụng #${editingJobId}` : 'Đăng tin tuyển dụng mới'}
           </h2>
           <p className="text-xs text-slate-500">
-            Phụ trách: Thân Ngô Tuấn (MSSV: 2453366) — Tích hợp SP Mục 2.1 & Chuỗi Trigger dẫn xuất Mục 2.2.2
+            Thêm, cập nhật hoặc xóa tin tuyển dụng và tự động đồng bộ số lượng tin đang mở
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs">
@@ -187,7 +236,7 @@ export function Screen31JobForm({
           >
             {lookups.employers.map((emp) => (
               <option key={emp.EmployerID} value={emp.EmployerID}>
-                {emp.FullName} ({emp.Company_Name})
+                {emp.FullName} ({emp.Company_Name} - {emp.Business_License_Status})
               </option>
             ))}
           </select>
@@ -196,27 +245,29 @@ export function Screen31JobForm({
 
       {feedback && (
         <div
-          className={`rounded-lg border p-3 text-sm font-medium ${feedback.type === 'error'
+          className={`rounded-lg border p-3 text-sm font-medium ${
+            feedback.type === 'error'
               ? 'border-red-200 bg-red-50 text-red-800'
               : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-            }`}
+          }`}
         >
           {feedback.text}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700">Công ty tuyển dụng (*)</label>
             <select
               value={formData.company_id}
+              disabled={Boolean(editingJobId)}
               onChange={(e) => setFormData({ ...formData, company_id: Number(e.target.value) })}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
             >
               {lookups.companies.map((c) => (
                 <option key={c.CompanyID} value={c.CompanyID}>
-                  {c.Company_Name}
+                  {c.Company_Name} ({c.VerifiedStatus})
                 </option>
               ))}
             </select>
@@ -231,6 +282,7 @@ export function Screen31JobForm({
             >
               {lookups.categories.map((cat) => (
                 <option key={cat.CategoryID} value={cat.CategoryID}>
+                  {cat.Level > 1 ? '↳ ' : ''}
                   {cat.CategoryName}
                 </option>
               ))}
@@ -244,10 +296,11 @@ export function Screen31JobForm({
               onChange={(e) => setFormData({ ...formData, status: e.target.value as JobStatus })}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-emerald-900"
             >
-              <option value="Active">Active (Kích hoạt)</option>
+              <option value="Active">Active (Đang tuyển)</option>
               <option value="Draft">Draft (Bản nháp)</option>
               <option value="Paused">Paused (Tạm dừng)</option>
               <option value="Closed">Closed (Đã đóng)</option>
+              <option value="Expired">Expired (Hết hạn)</option>
             </select>
           </div>
         </div>
@@ -259,7 +312,6 @@ export function Screen31JobForm({
             </label>
             <input
               type="text"
-              required
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               placeholder="Ví dụ: Senior Java Backend Engineer"
@@ -281,6 +333,7 @@ export function Screen31JobForm({
               <option value="Senior">Senior</option>
               <option value="Leader">Leader</option>
               <option value="Manager">Manager</option>
+              <option value="Director">Director</option>
             </select>
           </div>
         </div>
@@ -290,8 +343,14 @@ export function Screen31JobForm({
             <label className="mb-1 block text-xs font-bold text-slate-700">Lương tối thiểu (VND)</label>
             <input
               type="number"
-              value={formData.salary_min ?? 0}
-              onChange={(e) => setFormData({ ...formData, salary_min: Number(e.target.value) })}
+              value={formData.salary_min ?? ''}
+              placeholder={formData.is_negotiable === 1 ? 'Để trống nếu thỏa thuận' : '15000000'}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  salary_min: e.target.value === '' ? null : Number(e.target.value),
+                })
+              }
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
@@ -300,8 +359,14 @@ export function Screen31JobForm({
             <label className="mb-1 block text-xs font-bold text-slate-700">Lương tối đa (VND)</label>
             <input
               type="number"
-              value={formData.salary_max ?? 0}
-              onChange={(e) => setFormData({ ...formData, salary_max: Number(e.target.value) })}
+              value={formData.salary_max ?? ''}
+              placeholder={formData.is_negotiable === 1 ? 'Để trống nếu thỏa thuận' : '25000000'}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  salary_max: e.target.value === '' ? null : Number(e.target.value),
+                })
+              }
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
@@ -310,7 +375,9 @@ export function Screen31JobForm({
             <label className="mb-1 block text-xs font-bold text-slate-700">Loại hình</label>
             <select
               value={formData.employment_type}
-              onChange={(e) => setFormData({ ...formData, employment_type: e.target.value as EmploymentType })}
+              onChange={(e) =>
+                setFormData({ ...formData, employment_type: e.target.value as EmploymentType })
+              }
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             >
               <option value="Full-time">Full-time</option>
@@ -322,11 +389,18 @@ export function Screen31JobForm({
           </div>
 
           <div className="flex items-center pt-5">
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
               <input
                 type="checkbox"
                 checked={formData.is_negotiable === 1}
-                onChange={(e) => setFormData({ ...formData, is_negotiable: e.target.checked ? 1 : 0 })}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    is_negotiable: e.target.checked ? 1 : 0,
+                    salary_min: e.target.checked ? null : (prev.salary_min ?? 15000000),
+                    salary_max: e.target.checked ? null : (prev.salary_max ?? 25000000),
+                  }))
+                }
                 className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
               />
               Lương thỏa thuận
@@ -336,7 +410,7 @@ export function Screen31JobForm({
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Địa điểm làm việc</label>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Địa điểm làm việc (*)</label>
             <input
               type="text"
               value={formData.work_address}
@@ -358,7 +432,7 @@ export function Screen31JobForm({
 
         <div className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Mô tả công việc</label>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Mô tả công việc (*)</label>
             <textarea
               rows={3}
               value={formData.description}
@@ -387,7 +461,7 @@ export function Screen31JobForm({
                 onClick={() => void handleDeleteCurrent()}
                 className="rounded-lg border border-red-600 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
               >
-                Xóa tin này (sp_DeleteJobPosting)
+                Xóa tin này
               </button>
             )}
           </div>
@@ -402,7 +476,7 @@ export function Screen31JobForm({
                 }}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Hủy chế độ sửa
+                Hủy chỉnh sửa
               </button>
             )}
             <button
@@ -410,11 +484,7 @@ export function Screen31JobForm({
               disabled={loading}
               className="rounded-lg bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
             >
-              {loading
-                ? 'Đang xử lý...'
-                : editingJobId
-                  ? 'Lưu thay đổi (sp_UpdateJobPosting)'
-                  : 'Đăng tin mới (sp_InsertJobPosting)'}
+              {loading ? 'Đang xử lý...' : editingJobId ? 'Lưu thay đổi' : 'Đăng tin mới'}
             </button>
           </div>
         </div>

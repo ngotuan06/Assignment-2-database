@@ -141,3 +141,99 @@ def test_search_analytics_and_cursor_functions() -> None:
     score_res = client.get("/api/functions/match-score", params={"candidate_id": 1, "job_id": 1})
     assert score_res.status_code == 200
     assert score_res.json()["match_score"] >= 85
+
+
+def test_search_filters_and_sorting_via_2_3() -> None:
+    # Filter by parent CategoryID = 1 (Software Engineering) should match jobs in child categories 4, 5, 6
+    cat_res = client.get(
+        "/api/jobs",
+        params={"keyword": "Python", "category_id": 1, "status": "Active", "sort_by": "salary_desc"},
+    )
+    assert cat_res.status_code == 200
+    items = cat_res.json()["items"]
+    assert len(items) >= 1
+    assert items[0]["Categories"]
+    assert items[0]["RequiredSkills"]
+
+    # Analytics filter on IndustryID = 1 with HAVING & multiple sort options
+    for sort_opt in ("total_applications", "avg_salary", "total_jobs"):
+        ana = client.get(
+            "/api/analytics/companies",
+            params={"industry_id": 1, "min_jobs": 1, "min_applications": 1, "sort_by": sort_opt},
+        )
+        assert ana.status_code == 200
+        assert ana.json()["total"] >= 1
+
+
+def test_resume_experience_function_2_4_2() -> None:
+    # Resume #1 has overlapping ranges (18m + 21m with 6m overlap) -> merged = 33 months
+    ok_res = client.get("/api/functions/resume-experience", params={"resume_id": 1})
+    assert ok_res.status_code == 200
+    assert ok_res.json()["experience_months"] == 33
+    assert ok_res.json()["experience_years"] == 2.8
+
+    bad_res = client.get("/api/functions/resume-experience", params={"resume_id": -1})
+    assert bad_res.status_code == 400
+    assert bad_res.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    missing_res = client.get("/api/functions/resume-experience", params={"resume_id": 9999})
+    assert missing_res.status_code == 404
+    assert missing_res.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_derived_trigger_chain_2_2_2_via_api() -> None:
+    def _counts() -> tuple[int, int]:
+        lk = client.get("/api/lookups").json()
+        comp1 = next(c for c in lk["companies"] if c["CompanyID"] == 1)
+        ind1 = next(i for i in lk["industries"] if i["IndustryID"] == 1)
+        return int(comp1["Open_Positions"]), int(ind1["JobCount"])
+
+    b0, a0 = _counts()
+    created = client.post(
+        "/api/jobs",
+        json={
+            "company_id": 1,
+            "employer_id": 7,
+            "title": "Trigger Chain Verification Job",
+            "job_level": "Junior",
+            "salary_min": 18000000,
+            "salary_max": 28000000,
+            "work_address": "TP.HCM",
+            "is_negotiable": 0,
+            "employment_type": "Full-time",
+            "status": "Active",
+            "description": "Verify B -> A derived trigger via FastAPI",
+            "category_id": 4,
+        },
+    )
+    assert created.status_code == 201
+    job_id = created.json()["job_id"]
+
+    try:
+        b1, a1 = _counts()
+        assert b1 == b0 + 1
+        assert a1 == a0 + 1
+
+        closed = client.put(
+            f"/api/jobs/{job_id}",
+            json={
+                "employer_id": 7,
+                "title": "Trigger Chain Verification Job",
+                "job_level": "Junior",
+                "salary_min": 18000000,
+                "salary_max": 28000000,
+                "work_address": "TP.HCM",
+                "is_negotiable": 0,
+                "employment_type": "Full-time",
+                "status": "Closed",
+                "description": "Verify B -> A derived trigger decrement on update",
+                "category_id": 4,
+            },
+        )
+        assert closed.status_code == 200
+        b2, a2 = _counts()
+        assert b2 == b0
+        assert a2 == a0
+    finally:
+        del_res = client.delete(f"/api/jobs/{job_id}", params={"employer_id": 7})
+        assert del_res.status_code == 200

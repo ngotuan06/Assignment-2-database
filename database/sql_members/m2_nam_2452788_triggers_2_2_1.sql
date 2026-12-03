@@ -10,6 +10,7 @@ USE recruitment_db;
 DELIMITER $$
 
 -- TRIGGER 1: BEFORE INSERT ON APPLICATION
+DROP TRIGGER IF EXISTS trg_2_2_1_application_before_insert$$
 CREATE TRIGGER trg_2_2_1_application_before_insert
 BEFORE INSERT ON APPLICATION
 FOR EACH ROW
@@ -52,7 +53,7 @@ BEGIN
 END$$
 
 -- TRIGGER 2: BEFORE UPDATE ON APPLICATION
-
+DROP TRIGGER IF EXISTS trg_2_2_1_application_before_update$$
 CREATE TRIGGER trg_2_2_1_application_before_update
 BEFORE UPDATE ON APPLICATION
 FOR EACH ROW

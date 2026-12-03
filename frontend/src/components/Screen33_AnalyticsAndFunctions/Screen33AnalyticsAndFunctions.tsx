@@ -61,6 +61,14 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
   const handleFilterAnalytics = (e: FormEvent) => {
     e.preventDefault();
     setFnError(null);
+    if (minJobs < 0 || minApplications < 0) {
+      setFnError('Điều kiện lọc số tin tối thiểu và số đơn tối thiểu phải >= 0.');
+      return;
+    }
+    if (postedFrom && postedTo && postedFrom > postedTo) {
+      setFnError('Ngày bắt đầu lọc phải nhỏ hơn hoặc bằng ngày kết thúc.');
+      return;
+    }
     void loadAnalytics();
   };
 
@@ -146,8 +154,10 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
               className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"
             >
               <option value="total_applications">Tổng đơn giảm dần</option>
-              <option value="avg_salary_desc">Lương TB giảm dần</option>
-              <option value="total_jobs_desc">Số tin giảm dần</option>
+              <option value="avg_salary">Lương TB giảm dần</option>
+              <option value="total_jobs">Số tin kỳ lọc giảm dần</option>
+              <option value="open_positions">Tin đang mở giảm dần</option>
+              <option value="followers">Lượt theo dõi giảm dần</option>
             </select>
             <button
               type="submit"
@@ -167,7 +177,9 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
                 <th className="px-3 py-2 text-center">Tin đang mở</th>
                 <th className="px-3 py-2 text-center">Tổng tin kỳ lọc</th>
                 <th className="px-3 py-2 text-center">Tổng đơn</th>
+                <th className="px-3 py-2 text-center">Offer / Nhận việc</th>
                 <th className="px-3 py-2 text-right">Lương trần TB</th>
+                <th className="px-3 py-2 text-right">Lương cao nhất</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -183,8 +195,12 @@ export function Screen33AnalyticsAndFunctions({ lookups, refreshTrigger }: Scree
                   </td>
                   <td className="px-3 py-2.5 text-center">{r.TotalJobsInPeriod}</td>
                   <td className="px-3 py-2.5 text-center font-semibold">{r.TotalApplications}</td>
+                  <td className="px-3 py-2.5 text-center">{r.OfferedOrAcceptedCount}</td>
                   <td className="px-3 py-2.5 text-right">
                     {(r.AvgMaxSalary / 1_000_000).toFixed(1)} triệu
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-medium text-emerald-800">
+                    {(r.HighestMaxSalary / 1_000_000).toFixed(1)} triệu
                   </td>
                 </tr>
               ))}

@@ -159,7 +159,20 @@ BEGIN
         v_b_after AS B_OpenPos_After,
         v_a_before AS A_JobCount_Before,
         v_a_after AS A_JobCount_After,
-        IF(v_b_after = v_b_before + 1 AND v_a_after = v_a_before + 1, 'PASSED', 'FAILED') AS Result;
+        IF(v_b_after = v_b_before + 1 AND v_a_after = v_a_before + 1, 'PASS', 'FAIL') AS Verdict;
+
+    -- 1b. TEST UPDATE: Đổi Status 'Active' -> 'Closed' -> B & A phải giảm về giá trị ban đầu
+    UPDATE JOB_POSTING SET Status = 'Closed' WHERE JobID = v_test_job_id;
+    SELECT Open_Positions INTO v_b_after FROM COMPANY WHERE CompanyID = v_comp_id;
+    SELECT JobCount INTO v_a_after FROM INDUSTRY WHERE IndustryID = v_ind_id;
+
+    SELECT
+        'TEST UPDATE (Active -> Closed)' AS Test_Case,
+        v_b_before AS B_OpenPos_Expected,
+        v_b_after AS B_OpenPos_After,
+        v_a_before AS A_JobCount_Expected,
+        v_a_after AS A_JobCount_After,
+        IF(v_b_after = v_b_before AND v_a_after = v_a_before, 'PASS', 'FAIL') AS Verdict;
 
     -- 2. DỌN DẸP DỮ LIỆU TEST (DELETE tin vừa tạo)
     IF v_test_job_id IS NOT NULL THEN
@@ -175,7 +188,7 @@ BEGIN
         'CLEANUP & RESTORE' AS Test_Case,
         v_b_after AS B_OpenPos_Restored,
         v_a_after AS A_JobCount_Restored,
-        IF(v_b_after = v_b_before AND v_a_after = v_a_before, 'PASSED', 'FAILED') AS Result;
+        IF(v_b_after = v_b_before AND v_a_after = v_a_before, 'PASS', 'FAIL') AS Verdict;
 
     -- In dòng kết luận
     IF v_b_after = v_b_before AND v_a_after = v_a_before THEN

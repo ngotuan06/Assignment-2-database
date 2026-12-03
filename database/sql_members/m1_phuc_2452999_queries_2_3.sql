@@ -191,13 +191,13 @@ BEGIN
         COUNT(jp.JobID) >= COALESCE(p_MinJobs, 0)
         AND COALESCE(SUM(jas.ActiveAppCount), 0) >= COALESCE(p_MinApplications, 0)
     ORDER BY
-        CASE WHEN LOWER(TRIM(COALESCE(p_SortBy, 'total_applications'))) = 'avg_salary'
+        CASE WHEN LOWER(TRIM(COALESCE(p_SortBy, 'total_applications'))) IN ('avg_salary', 'avg_salary_desc')
              THEN ROUND(COALESCE(AVG(jp.SalaryMax), 0), 2) END DESC,
         CASE WHEN LOWER(TRIM(COALESCE(p_SortBy, 'total_applications'))) = 'open_positions'
              THEN c.Open_Positions END DESC,
         CASE WHEN LOWER(TRIM(COALESCE(p_SortBy, 'total_applications'))) = 'followers'
              THEN c.Follower_Count END DESC,
-        CASE WHEN LOWER(TRIM(COALESCE(p_SortBy, 'total_applications'))) = 'total_jobs'
+        CASE WHEN LOWER(TRIM(COALESCE(p_SortBy, 'total_applications'))) IN ('total_jobs', 'total_jobs_desc')
              THEN COUNT(jp.JobID) END DESC,
         COALESCE(SUM(jas.ActiveAppCount), 0) DESC,
         c.CompanyID ASC;

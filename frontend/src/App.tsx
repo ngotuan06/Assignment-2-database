@@ -107,6 +107,10 @@ export default function App() {
               <Screen32JobList
                 lookups={lookups}
                 refreshTrigger={refreshTrigger}
+                onCreateNewJob={() => {
+                  setEditingJobId(null);
+                  setActiveTab('3.1');
+                }}
                 onSelectEditJob={handleEditFromList}
                 onDeletedFromList={handleDataChanged}
               />

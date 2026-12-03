@@ -6,6 +6,7 @@ import type { JobPostingRow, LookupsResponse } from '../../types/recruitment';
 interface Screen32Props {
   lookups: LookupsResponse;
   refreshTrigger: number;
+  onCreateNewJob: () => void;
   onSelectEditJob: (jobId: number) => void;
   onDeletedFromList: () => void;
 }
@@ -13,6 +14,7 @@ interface Screen32Props {
 export function Screen32JobList({
   lookups,
   refreshTrigger,
+  onCreateNewJob,
   onSelectEditJob,
   onDeletedFromList,
 }: Screen32Props) {
@@ -63,10 +65,15 @@ export function Screen32JobList({
   const handleSearch = (e: FormEvent) => {
     e.preventDefault();
     setFeedback(null);
+    if (minSalary !== '' && minSalary < 0) {
+      setFeedback({ type: 'error', text: 'Mức lương tối thiểu tìm kiếm không được nhỏ hơn 0.' });
+      return;
+    }
     void fetchJobs();
   };
 
   const handleDeleteRow = async (job: JobPostingRow) => {
+    if (!window.confirm(`Xác nhận xóa tin #${job.JobID} ("${job.Title}")?`)) return;
     setFeedback(null);
     try {
       await api.deleteJob(job.JobID, actingEmployerId);
@@ -94,7 +101,16 @@ export function Screen32JobList({
   return (
     <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-        <h2 className="text-lg font-bold text-emerald-900">Danh sách tin tuyển dụng</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-lg font-bold text-emerald-900">Danh sách tin tuyển dụng</h2>
+          <button
+            type="button"
+            onClick={onCreateNewJob}
+            className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+          >
+            + Đăng tin mới
+          </button>
+        </div>
         <div className="flex items-center gap-2 text-xs">
           <span className="font-semibold text-slate-600">Tài khoản HR đang chọn:</span>
           <select
@@ -139,6 +155,7 @@ export function Screen32JobList({
           <option value="">Tất cả danh mục</option>
           {lookups.categories.map((cat) => (
             <option key={cat.CategoryID} value={cat.CategoryID}>
+              {cat.Level > 1 ? '↳ ' : ''}
               {cat.CategoryName}
             </option>
           ))}
@@ -168,7 +185,9 @@ export function Screen32JobList({
           <option value="Junior">Junior</option>
           <option value="Mid-level">Mid-level</option>
           <option value="Senior">Senior</option>
+          <option value="Leader">Leader</option>
           <option value="Manager">Manager</option>
+          <option value="Director">Director</option>
         </select>
         <select
           value={employmentType}
@@ -180,6 +199,7 @@ export function Screen32JobList({
           <option value="Part-time">Part-time</option>
           <option value="Internship">Internship</option>
           <option value="Contract">Contract</option>
+          <option value="Freelance">Freelance</option>
         </select>
         <select
           value={status}
@@ -191,6 +211,7 @@ export function Screen32JobList({
           <option value="Draft">Draft</option>
           <option value="Paused">Paused</option>
           <option value="Closed">Closed</option>
+          <option value="Expired">Expired</option>
         </select>
         <div className="flex gap-2">
           <select
@@ -217,7 +238,7 @@ export function Screen32JobList({
           <thead>
             <tr className="border-b border-slate-200 bg-slate-100 text-xs uppercase text-slate-700">
               <th className="px-3 py-2.5">Mã</th>
-              <th className="px-3 py-2.5">Vị trí & Công ty</th>
+              <th className="px-3 py-2.5">Vị trí, Công ty & Kỹ năng</th>
               <th className="px-3 py-2.5">Cấp bậc</th>
               <th className="px-3 py-2.5">Mức lương</th>
               <th className="px-3 py-2.5">Trạng thái</th>
@@ -247,6 +268,13 @@ export function Screen32JobList({
                     <div className="text-xs text-slate-600">
                       {job.Company_Name} • {job.Work_Address}
                     </div>
+                    {(job.Categories || job.RequiredSkills) && (
+                      <div className="mt-1 text-xs text-emerald-700">
+                        {job.Categories ? `Danh mục: ${job.Categories}` : ''}
+                        {job.Categories && job.RequiredSkills ? ' | ' : ''}
+                        {job.RequiredSkills ? `Kỹ năng: ${job.RequiredSkills}` : ''}
+                      </div>
+                    )}
                   </td>
                   <td className="px-3 py-3 text-xs">
                     <span className="font-medium text-slate-800">{job.JobLevel}</span>
