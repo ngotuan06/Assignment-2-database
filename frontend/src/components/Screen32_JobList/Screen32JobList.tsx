@@ -1,7 +1,7 @@
-// Màn hình 3.2: Danh sách tin tuyển dụng, tìm kiếm/lọc/sắp xếp & sửa/xóa trực tiếp (Phụ trách: Nhật Minh - 2452764)
+// Danh sách tin tuyển dụng, tìm kiếm/lọc/sắp xếp & sửa/xóa trực tiếp
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../lib/api';
-import type { JobPostingRow, LookupsResponse } from '../../types/recruitment';
+import type { JobPostingRow, JobStatus, LookupsResponse } from '../../types/recruitment';
 
 interface Screen32Props {
   lookups: LookupsResponse;
@@ -10,6 +10,14 @@ interface Screen32Props {
   onSelectEditJob: (jobId: number) => void;
   onDeletedFromList: () => void;
 }
+
+const STATUS_BADGE_MAP: Record<JobStatus, string> = {
+  Active: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20',
+  Draft: 'bg-slate-100 text-slate-700 ring-1 ring-slate-500/20',
+  Paused: 'bg-amber-50 text-amber-700 ring-1 ring-amber-600/20',
+  Closed: 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/20',
+  Expired: 'bg-zinc-100 text-zinc-600 ring-1 ring-zinc-500/20',
+};
 
 export function Screen32JobList({
   lookups,
@@ -110,253 +118,295 @@ export function Screen32JobList({
     return `${minM} - ${maxM} triệu`;
   };
 
+  const activeJobsCount = jobs.filter((j) => j.Status === 'Active').length;
+  const totalApplicants = jobs.reduce((acc, j) => acc + (j.Applicant_Count || 0), 0);
+
   return (
-    <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-lg font-bold text-emerald-900">Danh sách tin tuyển dụng</h2>
-          <button
-            type="button"
-            onClick={onCreateNewJob}
-            className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
-          >
-            + Đăng tin mới
-          </button>
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="text-xs font-medium text-slate-500">Tin phù hợp</div>
+          <div className="mt-1 text-2xl font-bold text-slate-900">{jobs.length}</div>
         </div>
-        <div className="flex items-center gap-2 text-xs">
-          <span className="font-semibold text-slate-600">Tài khoản HR đang chọn:</span>
-          <select
-            value={actingEmployerId}
-            onChange={(e) => setActingEmployerId(Number(e.target.value))}
-            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-          >
-            {lookups.employers.map((emp) => (
-              <option key={emp.EmployerID} value={emp.EmployerID}>
-                {emp.FullName} ({emp.Company_Name})
-              </option>
-            ))}
-          </select>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="text-xs font-medium text-slate-500">Đang tuyển (Active)</div>
+          <div className="mt-1 text-2xl font-bold text-emerald-700">{activeJobsCount}</div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="text-xs font-medium text-slate-500">Doanh nghiệp đối tác</div>
+          <div className="mt-1 text-2xl font-bold text-slate-900">{lookups.companies.length}</div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="text-xs font-medium text-slate-500">Tổng lượt ứng tuyển</div>
+          <div className="mt-1 text-2xl font-bold text-slate-900">{totalApplicants}</div>
         </div>
       </div>
 
-      {feedback && (
-        <div
-          className={`rounded-lg border p-3 text-sm font-medium ${
-            feedback.type === 'error'
-              ? 'border-red-200 bg-red-50 text-red-800'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-          }`}
-        >
-          {feedback.text}
-        </div>
-      )}
-
-      <form onSubmit={handleSearch} className="grid grid-cols-1 gap-3 rounded-lg bg-slate-50 p-4 md:grid-cols-4">
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-slate-600">Từ khóa</label>
-          <input
-            type="text"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="Từ khóa công việc, công ty..."
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-slate-600">Danh mục</label>
-          <select
-            value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value === '' ? '' : Number(e.target.value))}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">Tất cả danh mục</option>
-            {lookups.categories.map((cat) => (
-              <option key={cat.CategoryID} value={cat.CategoryID}>
-                {cat.Level > 1 ? '↳ ' : ''}
-                {cat.CategoryName}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-slate-600">Khu vực</label>
-          <input
-            type="text"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            placeholder="Khu vực (TP.HCM, Hà Nội...)"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-slate-600">Lương tối thiểu (VND)</label>
-          <input
-            type="number"
-            value={minSalary}
-            onChange={(e) => setMinSalary(e.target.value === '' ? '' : Number(e.target.value))}
-            placeholder="Lương tối thiểu (VND)"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-slate-600">Cấp bậc</label>
-          <select
-            value={jobLevel}
-            onChange={(e) => setJobLevel(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">Mọi cấp bậc</option>
-            <option value="Intern">Intern</option>
-            <option value="Fresher">Fresher</option>
-            <option value="Junior">Junior</option>
-            <option value="Mid-level">Mid-level</option>
-            <option value="Senior">Senior</option>
-            <option value="Leader">Leader</option>
-            <option value="Manager">Manager</option>
-            <option value="Director">Director</option>
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-slate-600">Loại hình</label>
-          <select
-            value={employmentType}
-            onChange={(e) => setEmploymentType(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">Mọi loại hình</option>
-            <option value="Full-time">Full-time</option>
-            <option value="Part-time">Part-time</option>
-            <option value="Internship">Internship</option>
-            <option value="Contract">Contract</option>
-            <option value="Freelance">Freelance</option>
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-slate-600">Trạng thái</label>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="ALL">Mọi trạng thái</option>
-            <option value="Active">Active</option>
-            <option value="Draft">Draft</option>
-            <option value="Paused">Paused</option>
-            <option value="Closed">Closed</option>
-            <option value="Expired">Expired</option>
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-slate-600">Sắp xếp</label>
-          <div className="flex gap-2">
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-            >
-              <option value="newest">Mới nhất</option>
-              <option value="salary_desc">Lương giảm dần</option>
-              <option value="salary_asc">Lương tăng dần</option>
-              <option value="applicants_desc">Nhiều ứng viên nhất</option>
-            </select>
-            <button
-              type="submit"
-              className="shrink-0 rounded-lg bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
-            >
-              Tìm
-            </button>
+      <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Danh sách tin tuyển dụng</h2>
+              <p className="text-xs text-slate-500">Tìm kiếm, lọc đa tiêu chí và quản lý tin đăng trực tiếp</p>
+            </div>
             <button
               type="button"
-              onClick={handleResetFilters}
-              className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+              onClick={onCreateNewJob}
+              className="rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800"
             >
-              Đặt lại
+              + Đăng tin mới
             </button>
           </div>
+          <div className="flex items-center gap-2 text-xs">
+            <label className="font-semibold text-slate-600">Tài khoản HR:</label>
+            <select
+              value={actingEmployerId}
+              onChange={(e) => setActingEmployerId(Number(e.target.value))}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
+            >
+              {lookups.employers.map((emp) => (
+                <option key={emp.EmployerID} value={emp.EmployerID}>
+                  {emp.FullName} ({emp.Company_Name})
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-      </form>
 
-      <div className="text-xs font-medium text-slate-500">
-        Hiển thị {jobs.length} tin tuyển dụng
-      </div>
+        {feedback && (
+          <div
+            className={`rounded-lg border p-3 text-sm font-medium ${
+              feedback.type === 'error'
+                ? 'border-red-200 bg-red-50 text-red-800'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+            }`}
+          >
+            {feedback.text}
+          </div>
+        )}
 
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-100 text-xs uppercase text-slate-700">
-              <th className="px-3 py-2.5">Mã</th>
-              <th className="px-3 py-2.5">Vị trí, Công ty & Kỹ năng</th>
-              <th className="px-3 py-2.5">Cấp bậc</th>
-              <th className="px-3 py-2.5">Mức lương</th>
-              <th className="px-3 py-2.5">Trạng thái</th>
-              <th className="px-3 py-2.5 text-center">Ứng viên</th>
-              <th className="px-3 py-2.5 text-right">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loading ? (
-              <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-slate-500">
-                  Đang tải danh sách...
-                </td>
+        <form onSubmit={handleSearch} className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50 p-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-slate-600">Từ khóa</label>
+              <input
+                type="text"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder="Tên vị trí, công ty, kỹ năng..."
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-slate-600">Danh mục</label>
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value === '' ? '' : Number(e.target.value))}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              >
+                <option value="">Tất cả danh mục</option>
+                {lookups.categories.map((cat) => (
+                  <option key={cat.CategoryID} value={cat.CategoryID}>
+                    {cat.Level > 1 ? '↳ ' : ''}
+                    {cat.CategoryName}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-slate-600">Khu vực</label>
+              <input
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="TP. Hồ Chí Minh, Hà Nội..."
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-slate-600">Lương tối thiểu (VND)</label>
+              <input
+                type="number"
+                value={minSalary}
+                onChange={(e) => setMinSalary(e.target.value === '' ? '' : Number(e.target.value))}
+                placeholder="Ví dụ: 15000000"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-slate-600">Cấp bậc</label>
+              <select
+                value={jobLevel}
+                onChange={(e) => setJobLevel(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              >
+                <option value="">Mọi cấp bậc</option>
+                <option value="Intern">Intern</option>
+                <option value="Fresher">Fresher</option>
+                <option value="Junior">Junior</option>
+                <option value="Mid-level">Mid-level</option>
+                <option value="Senior">Senior</option>
+                <option value="Leader">Leader</option>
+                <option value="Manager">Manager</option>
+                <option value="Director">Director</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-slate-600">Loại hình</label>
+              <select
+                value={employmentType}
+                onChange={(e) => setEmploymentType(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              >
+                <option value="">Mọi loại hình</option>
+                <option value="Full-time">Full-time</option>
+                <option value="Part-time">Part-time</option>
+                <option value="Internship">Internship</option>
+                <option value="Contract">Contract</option>
+                <option value="Freelance">Freelance</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-slate-600">Trạng thái</label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              >
+                <option value="ALL">Mọi trạng thái</option>
+                <option value="Active">Active</option>
+                <option value="Draft">Draft</option>
+                <option value="Paused">Paused</option>
+                <option value="Closed">Closed</option>
+                <option value="Expired">Expired</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-slate-600">Sắp xếp</label>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              >
+                <option value="newest">Mới nhất</option>
+                <option value="salary_desc">Lương giảm dần</option>
+                <option value="salary_asc">Lương tăng dần</option>
+                <option value="applicants_desc">Nhiều ứng viên nhất</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3">
+            <span className="text-xs font-medium text-slate-500">
+              Hiển thị {jobs.length} tin tuyển dụng
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Đặt lại
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800"
+              >
+                Tìm kiếm
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div className="overflow-x-auto rounded-lg border border-slate-200">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-3.5 py-3">Mã</th>
+                <th className="px-3.5 py-3">Vị trí, Công ty &amp; Kỹ năng</th>
+                <th className="px-3.5 py-3">Cấp bậc</th>
+                <th className="px-3.5 py-3">Mức lương</th>
+                <th className="px-3.5 py-3">Trạng thái</th>
+                <th className="px-3.5 py-3 text-center">Ứng viên</th>
+                <th className="px-3.5 py-3 text-right">Thao tác</th>
               </tr>
-            ) : jobs.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-slate-500">
-                  Không có tin tuyển dụng phù hợp.
-                </td>
-              </tr>
-            ) : (
-              jobs.map((job) => (
-                <tr key={job.JobID} className="hover:bg-slate-50">
-                  <td className="px-3 py-3 font-mono font-semibold text-slate-700">#{job.JobID}</td>
-                  <td className="px-3 py-3">
-                    <div className="font-semibold text-slate-900">{job.Title}</div>
-                    <div className="text-xs text-slate-600">
-                      {job.Company_Name} • {job.Work_Address}
-                    </div>
-                    {(job.Categories || job.RequiredSkills) && (
-                      <div className="mt-1 text-xs text-emerald-700">
-                        {job.Categories ? `Danh mục: ${job.Categories}` : ''}
-                        {job.Categories && job.RequiredSkills ? ' | ' : ''}
-                        {job.RequiredSkills ? `Kỹ năng: ${job.RequiredSkills}` : ''}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-3 py-3 text-xs">
-                    <span className="font-medium text-slate-800">{job.JobLevel}</span>
-                    <div className="text-slate-500">{job.EmploymentType}</div>
-                  </td>
-                  <td className="px-3 py-3 font-medium text-emerald-800">{formatSalary(job)}</td>
-                  <td className="px-3 py-3">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-800">
-                      {job.Status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3 text-center font-semibold">{job.Applicant_Count}</td>
-                  <td className="px-3 py-3 text-right">
-                    <div className="inline-flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onSelectEditJob(job.JobID)}
-                        className="rounded-md border border-emerald-600 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
-                      >
-                        Sửa
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteRow(job)}
-                        className="rounded-md border border-red-600 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
-                      >
-                        Xóa
-                      </button>
-                    </div>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                    Đang tải danh sách...
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : jobs.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                    Không có tin tuyển dụng phù hợp.
+                  </td>
+                </tr>
+              ) : (
+                jobs.map((job) => (
+                  <tr key={job.JobID} className="transition hover:bg-slate-50/80">
+                    <td className="px-3.5 py-3.5 font-mono text-xs font-semibold text-slate-500">
+                      #{job.JobID}
+                    </td>
+                    <td className="px-3.5 py-3.5">
+                      <div className="font-semibold text-slate-900">{job.Title}</div>
+                      <div className="mt-0.5 text-xs text-slate-600">
+                        <span className="font-medium text-slate-700">{job.Company_Name}</span> &bull;{' '}
+                        {job.Work_Address}
+                      </div>
+                      {(job.Categories || job.RequiredSkills) && (
+                        <div className="mt-1 text-xs text-emerald-700">
+                          {job.Categories ? `Danh mục: ${job.Categories}` : ''}
+                          {job.Categories && job.RequiredSkills ? ' · ' : ''}
+                          {job.RequiredSkills ? `Kỹ năng: ${job.RequiredSkills}` : ''}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3.5 py-3.5 text-xs">
+                      <span className="font-semibold text-slate-800">{job.JobLevel}</span>
+                      <div className="text-slate-500">{job.EmploymentType}</div>
+                    </td>
+                    <td className="px-3.5 py-3.5 font-semibold text-emerald-700">
+                      {formatSalary(job)}
+                    </td>
+                    <td className="px-3.5 py-3.5">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          STATUS_BADGE_MAP[job.Status] ?? 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {job.Status}
+                      </span>
+                    </td>
+                    <td className="px-3.5 py-3.5 text-center font-semibold text-slate-800">
+                      {job.Applicant_Count}
+                    </td>
+                    <td className="px-3.5 py-3.5 text-right">
+                      <div className="inline-flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onSelectEditJob(job.JobID)}
+                          className="rounded-lg border border-emerald-600 px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                        >
+                          Sửa
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteRow(job)}
+                          className="rounded-lg border border-rose-600 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                        >
+                          Xóa
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

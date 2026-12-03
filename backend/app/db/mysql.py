@@ -113,3 +113,17 @@ class DatabaseClient:
         """Execute a read-only parameterized SELECT returning one row or None."""
         rows = self.query_all(sql, params)
         return rows[0] if rows else None
+
+    def execute(self, sql: str, params: tuple[Any, ...] = (), *, commit: bool = True) -> int:
+        """Execute a parameterized DML statement and return lastrowid or affected rowcount."""
+        try:
+            with self._connection() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(sql, params)
+                    last_id = cur.lastrowid
+                    affected = cur.rowcount
+                if commit:
+                    conn.commit()
+                return int(last_id) if last_id else int(affected)
+        except pymysql.MySQLError as exc:
+            raise translate_mysql_error(exc) from exc

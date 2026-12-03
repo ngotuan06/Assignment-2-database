@@ -237,3 +237,53 @@ def test_derived_trigger_chain_2_2_2_via_api() -> None:
     finally:
         del_res = client.delete(f"/api/jobs/{job_id}", params={"employer_id": 7})
         assert del_res.status_code == 200
+
+
+def test_applications_endpoints_and_trigger_2_2_1() -> None:
+    list_res = client.get("/api/applications")
+    assert list_res.status_code == 200
+    assert list_res.json()["total"] >= 5
+
+    # Closed Job #7 -> 403 FORBIDDEN via trg_2_2_1_application_before_insert
+    closed_res = client.post(
+        "/api/applications",
+        json={"job_id": 7, "resume_id": 1, "status": "Submitted", "cover_letter": "Apply to closed job"},
+    )
+    assert closed_res.status_code == 403
+    assert closed_res.json()["error"]["code"] == "FORBIDDEN"
+
+    # Candidate #1 already has active app on Job #1 with Resume #1 -> 2nd CV Resume #2 hits 409 CONFLICT
+    dup_res = client.post(
+        "/api/applications",
+        json={"job_id": 1, "resume_id": 2, "status": "Submitted", "cover_letter": "Duplicate active app"},
+    )
+    assert dup_res.status_code == 409
+    assert dup_res.json()["error"]["code"] == "CONFLICT"
+
+    # Valid application on Active Job #6 using Resume #1 -> 201 Created
+    ok_res = client.post(
+        "/api/applications",
+        json={"job_id": 6, "resume_id": 1, "status": "Submitted", "cover_letter": "Automated test cover letter"},
+    )
+    assert ok_res.status_code == 201
+    app_id = ok_res.json()["application_id"]
+    assert app_id > 0
+
+    try:
+        # Swapping ResumeID to another candidate's CV (#4) -> 403 FORBIDDEN via trg_2_2_1_application_before_update
+        swap_err = client.put(
+            f"/api/applications/{app_id}",
+            json={"job_id": 6, "resume_id": 4, "status": "Reviewing", "cover_letter": "Wrong owner"},
+        )
+        assert swap_err.status_code == 403
+        assert swap_err.json()["error"]["code"] == "FORBIDDEN"
+
+        # Valid update using same candidate's 2nd CV (#2) & status 'Reviewing' -> 200 OK
+        upd_ok = client.put(
+            f"/api/applications/{app_id}",
+            json={"job_id": 6, "resume_id": 2, "status": "Reviewing", "cover_letter": "Updated cover letter"},
+        )
+        assert upd_ok.status_code == 200
+    finally:
+        del_res = client.delete(f"/api/applications/{app_id}")
+        assert del_res.status_code == 200

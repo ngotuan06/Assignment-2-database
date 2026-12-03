@@ -13,7 +13,12 @@ from fastapi.responses import JSONResponse
 
 from app.core.errors import AppError
 from app.db.mysql import DatabaseClient
-from app.schemas.recruitment import JobCreatePayload, JobUpdatePayload
+from app.schemas.recruitment import (
+    ApplicationCreatePayload,
+    ApplicationUpdatePayload,
+    JobCreatePayload,
+    JobUpdatePayload,
+)
 
 
 def get_db() -> DatabaseClient:
@@ -253,6 +258,71 @@ def create_app() -> FastAPI:
             "experience_months": m_val,
             "experience_years": round(m_val / 12.0, 1),
         }
+
+    # -------------------------------------------------------------------------
+    # Applications (live demonstration of Section 2.2.1 triggers)
+    # -------------------------------------------------------------------------
+    @application.get("/api/applications")
+    def list_applications(db: DatabaseClient = Depends(get_db)) -> dict[str, Any]:
+        items = db.query_all(
+            "SELECT a.ApplicationID, a.JobID, jp.Title AS JobTitle, jp.Status AS JobStatus, "
+            "c.Company_Name, a.ResumeID, r.Title AS ResumeTitle, r.CandidateID, "
+            "CONCAT(u.Last_Name, ' ', u.First_Name) AS CandidateName, "
+            "a.Applied_Date, a.Status, a.Cover_Letter, a.Processing_Days "
+            "FROM APPLICATION a "
+            "INNER JOIN JOB_POSTING jp ON a.JobID = jp.JobID "
+            "INNER JOIN COMPANY c ON jp.CompanyID = c.CompanyID "
+            "INNER JOIN RESUME r ON a.ResumeID = r.ResumeID "
+            "INNER JOIN `USER` u ON r.CandidateID = u.UserID "
+            "ORDER BY a.ApplicationID DESC"
+        )
+        return {"items": items, "total": len(items)}
+
+    @application.post("/api/applications", status_code=201)
+    def create_application(
+        payload: ApplicationCreatePayload,
+        db: DatabaseClient = Depends(get_db),
+    ) -> dict[str, Any]:
+        new_id = db.execute(
+            "INSERT INTO APPLICATION (JobID, ResumeID, Status, Cover_Letter) VALUES (%s, %s, %s, %s)",
+            (payload.job_id, payload.resume_id, payload.status, payload.cover_letter),
+            commit=True,
+        )
+        return {"application_id": new_id, "message": "Đã nộp hồ sơ ứng tuyển thành công."}
+
+    @application.put("/api/applications/{application_id}")
+    def update_application(
+        application_id: int,
+        payload: ApplicationUpdatePayload,
+        db: DatabaseClient = Depends(get_db),
+    ) -> dict[str, Any]:
+        existing = db.query_one(
+            "SELECT ApplicationID FROM APPLICATION WHERE ApplicationID = %s",
+            (application_id,),
+        )
+        if not existing:
+            raise AppError(404, "NOT_FOUND", f"[NOT_FOUND] ApplicationID {application_id} does not exist.")
+        db.execute(
+            "UPDATE APPLICATION SET JobID = %s, ResumeID = %s, Status = %s, Cover_Letter = %s "
+            "WHERE ApplicationID = %s",
+            (payload.job_id, payload.resume_id, payload.status, payload.cover_letter, application_id),
+            commit=True,
+        )
+        return {"application_id": application_id, "message": "Đã cập nhật đơn ứng tuyển thành công."}
+
+    @application.delete("/api/applications/{application_id}")
+    def delete_application(
+        application_id: int,
+        db: DatabaseClient = Depends(get_db),
+    ) -> dict[str, Any]:
+        existing = db.query_one(
+            "SELECT ApplicationID FROM APPLICATION WHERE ApplicationID = %s",
+            (application_id,),
+        )
+        if not existing:
+            raise AppError(404, "NOT_FOUND", f"[NOT_FOUND] ApplicationID {application_id} does not exist.")
+        db.execute("DELETE FROM APPLICATION WHERE ApplicationID = %s", (application_id,), commit=True)
+        return {"deleted_application_id": application_id, "message": "Đã xóa đơn ứng tuyển thành công."}
 
     return application
 

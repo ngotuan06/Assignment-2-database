@@ -37,7 +37,7 @@ make dev-frontend
 - `database/sql_base/`: Tạo bảng (20 bảng theo `docs/Final.drawio`) và dữ liệu mẫu dùng chung.
 - `database/sql_members/`: File SQL làm việc riêng của từng thành viên.
 - `backend/`: FastAPI kết nối MySQL 8.0.
-- `frontend/`: Giao diện React + Vite cho 3 màn hình mục 3.1, 3.2, 3.3.
+- `frontend/`: Giao diện React + Vite cho tuyển dụng, đơn ứng tuyển và thống kê đánh giá.
 - `docs/`: Sơ đồ `Final.drawio` và đề bài `task.docx`.
 
 Trước khi tạo nhánh, commit và gộp code, xem quy định chung tại [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -220,7 +220,7 @@ export function Screen31JobForm({
     <div className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
-          <h2 className="text-lg font-bold text-emerald-900">
+          <h2 className="text-lg font-bold text-slate-900">
             {editingJobId ? `Chỉnh sửa tin tuyển dụng #${editingJobId}` : 'Đăng tin tuyển dụng mới'}
           </h2>
           <p className="text-xs text-slate-500">
@@ -228,11 +228,11 @@ export function Screen31JobForm({
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs">
-          <span className="font-semibold text-slate-600">Tài khoản HR thực hiện:</span>
+          <label className="font-semibold text-slate-600">Tài khoản HR thực hiện:</label>
           <select
             value={actingEmployerId}
             onChange={(e) => handleEmployerChange(Number(e.target.value))}
-            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium"
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
           >
             {lookups.employers.map((emp) => (
               <option key={emp.EmployerID} value={emp.EmployerID}>

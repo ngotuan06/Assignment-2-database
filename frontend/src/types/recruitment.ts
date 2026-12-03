@@ -17,6 +17,15 @@ export type EmploymentType =
 
 export type JobStatus = 'Draft' | 'Active' | 'Paused' | 'Closed' | 'Expired';
 
+export type ApplicationStatus =
+  | 'Submitted'
+  | 'Reviewing'
+  | 'Interviewing'
+  | 'Offered'
+  | 'Accepted'
+  | 'Rejected'
+  | 'Withdrawn';
+
 export interface CompanyLookup {
   CompanyID: number;
   Company_Name: string;
@@ -152,4 +161,34 @@ export interface CompanyAnalyticsRow {
   OfferedOrAcceptedCount: number;
   AvgMaxSalary: number;
   HighestMaxSalary: number;
+}
+
+export interface ApplicationRow {
+  ApplicationID: number;
+  JobID: number;
+  JobTitle: string;
+  JobStatus: JobStatus;
+  Company_Name: string;
+  ResumeID: number;
+  ResumeTitle: string;
+  CandidateID: number;
+  CandidateName: string;
+  Applied_Date: string;
+  Status: ApplicationStatus;
+  Cover_Letter: string | null;
+  Processing_Days: number | null;
+}
+
+export interface ApplicationCreateInput {
+  job_id: number;
+  resume_id: number;
+  status: ApplicationStatus;
+  cover_letter: string | null;
+}
+
+export interface ApplicationUpdateInput {
+  job_id: number;
+  resume_id: number;
+  status: ApplicationStatus;
+  cover_letter: string | null;
 }

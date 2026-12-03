@@ -1,4 +1,7 @@
 import type {
+  ApplicationCreateInput,
+  ApplicationRow,
+  ApplicationUpdateInput,
   CompanyAnalyticsRow,
   JobCreateInput,
   JobDetail,
@@ -112,5 +115,36 @@ export const api = {
     resumeId: number,
   ): Promise<{ experience_months: number; experience_years: number }> {
     return requestJson(`/api/functions/resume-experience?resume_id=${resumeId}`);
+  },
+
+  getApplications(): Promise<{ items: ApplicationRow[]; total: number }> {
+    return requestJson('/api/applications');
+  },
+
+  createApplication(
+    payload: ApplicationCreateInput,
+  ): Promise<{ application_id: number; message: string }> {
+    return requestJson('/api/applications', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateApplication(
+    applicationId: number,
+    payload: ApplicationUpdateInput,
+  ): Promise<{ application_id: number; message: string }> {
+    return requestJson(`/api/applications/${applicationId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteApplication(
+    applicationId: number,
+  ): Promise<{ deleted_application_id: number; message: string }> {
+    return requestJson(`/api/applications/${applicationId}`, {
+      method: 'DELETE',
+    });
   },
 };

@@ -13,6 +13,9 @@ EmploymentTypeLiteral = Literal[
     "Full-time", "Part-time", "Contract", "Internship", "Freelance"
 ]
 JobStatusLiteral = Literal["Draft", "Active", "Paused", "Closed", "Expired"]
+ApplicationStatusLiteral = Literal[
+    "Submitted", "Reviewing", "Interviewing", "Offered", "Accepted", "Rejected", "Withdrawn"
+]
 
 
 class JobCreatePayload(BaseModel):
@@ -51,3 +54,21 @@ class JobUpdatePayload(BaseModel):
     description: str = Field(..., min_length=1)
     requirement: str | None = None
     category_id: int | None = Field(default=None, gt=0)
+
+
+class ApplicationCreatePayload(BaseModel):
+    """Payload to submit a candidate application (fires Section 2.2.1 INSERT trigger)."""
+
+    job_id: int = Field(..., gt=0)
+    resume_id: int = Field(..., gt=0)
+    status: ApplicationStatusLiteral = "Submitted"
+    cover_letter: str | None = Field(default=None, max_length=2000)
+
+
+class ApplicationUpdatePayload(BaseModel):
+    """Payload to update an application (fires Section 2.2.1 UPDATE trigger)."""
+
+    job_id: int = Field(..., gt=0)
+    resume_id: int = Field(..., gt=0)
+    status: ApplicationStatusLiteral
+    cover_letter: str | None = Field(default=None, max_length=2000)
